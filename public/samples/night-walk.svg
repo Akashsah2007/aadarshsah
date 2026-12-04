@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#03201e"/>
+      <stop offset=".5" stop-color="#0a3a36"/>
+      <stop offset="1" stop-color="#0d4440"/>
+    </linearGradient>
+    <radialGradient id="lamp" r=".5">
+      <stop offset="0" stop-color="#f8e7c0" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#f8e7c0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a2f2c"/>
+      <stop offset="1" stop-color="#020f0e"/>
+    </linearGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .11"/></feComponentTransfer></filter>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#sky)"/>
+  <path d="M0 0 H330 L470 980 L0 1260Z" fill="#041b19"/>
+  <path d="M1080 0 H760 L610 980 L1080 1260Z" fill="#05201e"/>
+  <g fill="#efd9a8">
+    <rect x="60" y="180" width="54" height="80" opacity=".8"/><rect x="160" y="200" width="44" height="70" opacity=".35"/>
+    <rect x="80" y="420" width="50" height="76" opacity=".55"/><rect x="230" y="560" width="36" height="56" opacity=".8"/>
+    <rect x="120" y="760" width="40" height="60" opacity=".4"/><rect x="330" y="760" width="22" height="34" opacity=".75"/>
+    <rect x="880" y="160" width="60" height="86" opacity=".6"/><rect x="980" y="300" width="50" height="76" opacity=".85"/>
+    <rect x="820" y="480" width="44" height="66" opacity=".35"/><rect x="930" y="640" width="40" height="60" opacity=".7"/>
+    <rect x="720" y="800" width="26" height="38" opacity=".55"/>
+  </g>
+  <circle cx="300" cy="900" r="130" fill="url(#lamp)"/>
+  <circle cx="790" cy="860" r="110" fill="url(#lamp)"/>
+  <circle cx="540" cy="980" r="70" fill="url(#lamp)" opacity=".7"/>
+  <path d="M0 1260 L470 980 H610 L1080 1260 V1920 H0Z" fill="url(#road)"/>
+  <g stroke="#f4dfb2" stroke-linecap="round">
+    <path d="M300 1320 V1700" stroke-opacity=".22" stroke-width="22"/>
+    <path d="M790 1300 V1640" stroke-opacity=".2" stroke-width="18"/>
+    <path d="M540 1020 V1920" stroke-opacity=".08" stroke-width="10" stroke-dasharray="60 70"/>
+  </g>
+  <g fill="#010b0a">
+    <circle cx="540" cy="1352" r="34"/>
+    <path d="M512 1390 h56 l14 150 l-16 4 l-12 -96 l-6 230 h-22 l-8 -150 l-8 150 h-22 l-6 -230 l-12 96 l-16 -4z"/>
+  </g>
+  <rect width="1080" height="1920" filter="url(#grain)"/>
+  <text x="48" y="1868" fill="#f6f1e7" fill-opacity=".7" font-family="Arial, sans-serif" font-size="26" letter-spacing="6" font-weight="700">SAMPLE FRAME · 9:16</text>
+</svg>

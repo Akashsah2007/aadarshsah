@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2390 1000" width="2390" height="1000">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#062e2b"/>
+      <stop offset=".45" stop-color="#2b665d"/>
+      <stop offset=".72" stop-color="#b9b394"/>
+      <stop offset=".86" stop-color="#efdcb4"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="1520" cy="640" r="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fbf0d6" stop-opacity=".95"/>
+      <stop offset=".18" stop-color="#f3e2bb" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#f6f1e7" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .09"/></feComponentTransfer></filter>
+  </defs>
+  <rect width="2390" height="1000" fill="url(#sky)"/>
+  <rect width="2390" height="1000" fill="url(#sun)"/>
+  <circle cx="1520" cy="640" r="62" fill="#fdf5e2"/>
+  <path d="M0 700 L180 640 L360 668 L560 590 L760 640 L980 560 L1200 618 L1420 590 L1640 640 L1880 575 L2100 620 L2390 590 V1000 H0Z" fill="#4f7c71" opacity=".75"/>
+  <path d="M0 770 L240 700 L420 735 L640 660 L900 730 L1120 690 L1360 745 L1600 700 L1860 740 L2120 690 L2390 720 V1000 H0Z" fill="#1f4c47"/>
+  <path d="M0 860 L300 790 L520 812 L700 770 L860 800 L1100 840 L1400 820 L1700 860 L2000 830 L2390 870 V1000 H0Z" fill="#06221f"/>
+  <g fill="#06221f">
+    <circle cx="742" cy="700" r="13"/>
+    <path d="M728 716 h28 l6 58 h-10 l-4 -30 l-4 30 h-10 l-4 -30 l-4 30 h-10z"/>
+  </g>
+  <g fill="#06221f" opacity=".9">
+    <path d="M1950 838 l18 -70 l18 70z"/><path d="M1990 842 l14 -52 l14 52z"/><path d="M2040 846 l20 -84 l20 84z"/>
+  </g>
+  <rect width="2390" height="1000" filter="url(#grain)"/>
+  <text x="56" y="950" fill="#f6f1e7" fill-opacity=".72" font-family="Arial, sans-serif" font-size="26" letter-spacing="6" font-weight="700">SAMPLE FRAME · 2.39:1</text>
+</svg>

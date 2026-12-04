@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1500" width="1000" height="1500">
+  <defs>
+    <radialGradient id="glow" cx="500" cy="560" r="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fbeccb" stop-opacity=".95"/>
+      <stop offset=".22" stop-color="#e9cf98" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#00655f" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .1"/></feComponentTransfer></filter>
+  </defs>
+  <rect width="1000" height="1500" fill="#013f3c"/>
+  <g transform="translate(500 560)" stroke="#f6f1e7" stroke-opacity=".14" stroke-width="3">
+    <path d="M0 -600V600M-600 0H600M-424 -424L424 424M424 -424L-424 424M-230 -555L230 555M230 -555L-230 555M-555 -230L555 230M555 -230L-555 230"/>
+  </g>
+  <rect width="1000" height="1500" fill="url(#glow)"/>
+  <g transform="translate(500 560)" fill="none" stroke="#f6f1e7">
+    <circle r="120" stroke-opacity=".5" stroke-width="2"/>
+    <circle r="200" stroke-opacity=".25" stroke-width="2" stroke-dasharray="4 12"/>
+    <circle r="290" stroke-opacity=".14" stroke-width="2"/>
+  </g>
+  <g transform="translate(500 560)" fill="#013f3c">
+    <path d="M-60 40 C-60 -10 60 -10 60 40 L40 90 H-40Z"/>
+    <path d="M0 -30 C30 -60 10 -100 0 -120 C-10 -100 -30 -60 0 -30Z" fill="#fff7e4"/>
+  </g>
+  <g font-family="Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif" fill="#f6f1e7" text-anchor="middle">
+    <text x="500" y="1150" font-size="150" letter-spacing="2">FESTIVAL</text>
+    <text x="500" y="1300" font-size="150" letter-spacing="2" fill="none" stroke="#f6f1e7" stroke-width="3">OF LIGHT</text>
+  </g>
+  <path d="M120 1350 H880" stroke="#f6f1e7" stroke-opacity=".4" stroke-width="2"/>
+  <g font-family="Arial, sans-serif" font-weight="700" fill="#f6f1e7" font-size="22" letter-spacing="6" text-anchor="middle">
+    <text x="500" y="1400" fill-opacity=".85">ONE NIGHT · THE WHOLE CITY</text>
+    <text x="500" y="1460" fill-opacity=".5" font-size="18">SAMPLE DESIGN · 2:3</text>
+  </g>
+  <rect width="1000" height="1500" filter="url(#grain)"/>
+</svg>

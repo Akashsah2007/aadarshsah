@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .1"/></feComponentTransfer></filter>
+  </defs>
+  <rect width="1920" height="1080" fill="#00655f"/>
+  <g font-family="Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif" font-size="640" fill="#f6f1e7">
+    <text x="120" y="800" letter-spacing="-8">M</text>
+    <text x="1080" y="800" letter-spacing="-8">VE</text>
+  </g>
+  <g font-family="Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif" font-size="640">
+    <text x="560" y="840" fill="none" stroke="#f6f1e7" stroke-opacity=".18" stroke-width="3">O</text>
+    <text x="620" y="820" fill="none" stroke="#f6f1e7" stroke-opacity=".36" stroke-width="3">O</text>
+    <text x="680" y="800" fill="#f6f1e7">O</text>
+  </g>
+  <g stroke="#f6f1e7" stroke-width="6" stroke-linecap="round" opacity=".55">
+    <path d="M300 940 h420M360 980 h260M1180 230 h380M1260 190 h220"/>
+  </g>
+  <rect width="1920" height="1080" filter="url(#grain)"/>
+  <text x="56" y="1036" fill="#f6f1e7" fill-opacity=".7" font-family="Arial, sans-serif" font-size="24" letter-spacing="6" font-weight="700">SAMPLE FRAME · 16:9</text>
+</svg>

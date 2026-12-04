@@ -1,0 +1,342 @@
+/*
+ * API integration tests: boots the production server (`npm run build` first)
+ * against a throwaway data folder and checks the security-critical paths.
+ * Run with `npm test`.
+ */
+import { after, before, describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { gunzipSync } from "node:zlib";
+
+const PORT = 3900 + Math.floor(Math.random() * 90);
+const BASE = `http://127.0.0.1:${PORT}`;
+const PASSWORD = "test-only-password-1234";
+let server;
+let dataDir;
+
+const json = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+before(async () => {
+  dataDir = mkdtempSync(path.join(tmpdir(), "vba-test-"));
+  server = spawn(process.execPath, ["dist/server/index.mjs"], {
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      DATA_DIR: dataDir,
+      ADMIN_USERNAME: "tester",
+      ADMIN_PASSWORD: PASSWORD,
+      SESSION_SECRET: "test-secret-0123456789abcdef0123456789abcdef",
+      COOKIE_SECURE: "false",
+      SMTP_HOST: "",
+      RESEND_API_KEY: "",
+      // Never the live database or file storage, whatever this machine has configured.
+      TURSO_DATABASE_URL: "",
+      TURSO_AUTH_TOKEN: "",
+      BLOB_READ_WRITE_TOKEN: "",
+      CLOUDINARY_URL: "",
+      USE_REMOTE_STORAGE: "",
+      VERCEL: "",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  for (let i = 0; i < 100; i++) {
+    try {
+      if ((await fetch(`${BASE}/api/site`)).ok) return;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("Server did not start — run `npm run build` first.");
+});
+
+after(async () => {
+  // Wait for the server to let go of the database before removing it (Windows locks open files).
+  if (server && server.exitCode === null) await new Promise((r) => (server.once("exit", r), server.kill()));
+  rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+});
+
+async function signIn() {
+  const res = await fetch(`${BASE}/api/admin/login`, json({ username: "tester", password: PASSWORD }));
+  assert.equal(res.status, 200);
+  return res.headers.get("set-cookie").split(";")[0];
+}
+
+describe("public site", () => {
+  test("pages carry their own title, status and security headers", async () => {
+    const home = await fetch(`${BASE}/`);
+    assert.equal(home.status, 200);
+    assert.match(home.headers.get("content-security-policy"), /script-src 'self' 'nonce-/);
+    assert.equal(home.headers.get("x-content-type-options"), "nosniff");
+    const html = await home.text();
+    assert.match(html, /<script nonce="[^"]+">window\.__BOOT__=/);
+    assert.equal((await fetch(`${BASE}/definitely-missing`)).status, 404);
+  });
+
+  test("enquiries need a valid, aged form token and real fields", async () => {
+    const { token } = await (await fetch(`${BASE}/api/form-token`)).json();
+    const body = { _t: token, website: "", name: "Test", email: "t@example.com", service: "videography", description: "A short film for a brand launch next month." };
+    const tooFast = await fetch(`${BASE}/api/enquiries`, json(body));
+    assert.equal(tooFast.status, 400);
+    const forged = await fetch(`${BASE}/api/enquiries`, json({ ...body, _t: "abc.def" }));
+    assert.equal(forged.status, 400);
+    await new Promise((r) => setTimeout(r, 2700));
+    const invalid = await fetch(`${BASE}/api/enquiries`, json({ ...body, email: "nope" }));
+    assert.equal(invalid.status, 400);
+    assert.ok((await invalid.json()).errors.email);
+    const ok = await fetch(`${BASE}/api/enquiries`, json(body));
+    assert.equal(ok.status, 200);
+    assert.equal((await ok.json()).status, "success");
+  });
+
+  test("uploaded file names can't escape the uploads folder", async () => {
+    assert.equal((await fetch(`${BASE}/media/..%2F..%2Fvisuals.db`)).status, 404);
+    assert.equal((await fetch(`${BASE}/media/nope.jpg`)).status, 404);
+  });
+});
+
+describe("admin API", () => {
+  test("everything behind sign-in answers 401 without a session", async () => {
+    for (const p of ["/api/admin/me", "/api/admin/projects", "/api/admin/enquiries", "/api/admin/backup"]) {
+      assert.equal((await fetch(`${BASE}${p}`)).status, 401, p);
+    }
+    const upload = await fetch(`${BASE}/api/admin/upload`, { method: "PUT", headers: { "Content-Type": "image/png" }, body: "x" });
+    assert.equal(upload.status, 401);
+  });
+
+  test("cross-site and non-JSON writes are refused", async () => {
+    const cookie = await signIn();
+    const crossSite = await fetch(`${BASE}/api/admin/projects`, {
+      ...json({ title: "x", category: "videography" }),
+      headers: { "Content-Type": "application/json", Origin: "https://evil.example", Cookie: cookie },
+    });
+    assert.equal(crossSite.status, 403);
+    const form = await fetch(`${BASE}/api/admin/projects`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+      body: "title=x",
+    });
+    assert.equal(form.status, 415);
+  });
+
+  test("new projects start as drafts and can't go live without media", async () => {
+    const cookie = await signIn();
+    const headers = { "Content-Type": "application/json", Cookie: cookie };
+    const created = await (await fetch(`${BASE}/api/admin/projects`, { method: "POST", headers, body: JSON.stringify({ title: "Draft test", category: "videography", published: "on" }) })).json();
+    const project = await (await fetch(`${BASE}/api/admin/projects/${created.id}`, { headers })).json();
+    assert.equal(project.published, false);
+    const publish = await fetch(`${BASE}/api/admin/projects/${created.id}/flag`, { method: "POST", headers, body: JSON.stringify({ flag: "published", value: true }) });
+    assert.equal(publish.status, 400);
+    const missing = await fetch(`${BASE}/api/admin/projects/999999`, { method: "DELETE", headers, body: "{}" });
+    assert.equal(missing.status, 404);
+  });
+
+  test("uploads must really be the type they claim", async () => {
+    const cookie = await signIn();
+    const fake = await fetch(`${BASE}/api/admin/upload`, {
+      method: "PUT",
+      headers: { "Content-Type": "image/jpeg", Cookie: cookie },
+      body: "<html><script>alert(1)</script></html>",
+    });
+    assert.equal(fake.status, 415);
+    const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fe0dc4c0a50000000049454e44ae426082", "hex");
+    const real = await fetch(`${BASE}/api/admin/upload`, { method: "PUT", headers: { "Content-Type": "image/png", Cookie: cookie }, body: png });
+    assert.equal(real.status, 200);
+    assert.match((await real.json()).url, /^\/media\/[a-z0-9]+-[a-f0-9]{12}\.png$/);
+  });
+});
+
+describe("content, media and housekeeping", () => {
+  const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fe0dc4c0a50000000049454e44ae426082", "hex");
+  let cookie;
+  let headers;
+  before(async () => {
+    cookie = await signIn();
+    headers = { "Content-Type": "application/json", Cookie: cookie };
+  });
+  const call = (method, p, body) => fetch(`${BASE}${p}`, { method, headers, body: body === undefined ? (method === "GET" ? undefined : "{}") : JSON.stringify(body) });
+
+  test("health check and pre-compressed assets", async () => {
+    assert.deepEqual(await (await fetch(`${BASE}/healthz`)).json(), { ok: true });
+    const html = await (await fetch(`${BASE}/`)).text();
+    const script = html.match(/src="(\/assets\/[^"]+\.js)"/)[1];
+    const res = await fetch(`${BASE}${script}`, { headers: { "Accept-Encoding": "br" } });
+    assert.equal(res.headers.get("content-encoding"), "br");
+  });
+
+  test("deleting the final work promotes the next file; deleting the last one makes the project a draft", async () => {
+    const { id } = await (await call("POST", "/api/admin/projects", { title: "Media test", category: "graphic-design" })).json();
+    const upload = async () =>
+      (await (await fetch(`${BASE}/api/admin/upload`, { method: "PUT", headers: { "Content-Type": "image/png", Cookie: cookie }, body: png })).json()).url;
+    for (const slot of ["primary", "gallery"]) {
+      const res = await call("POST", `/api/admin/projects/${id}/media`, { src: await upload(), width: 1, height: 1, slot, kind: "video", mime: "text/html" });
+      assert.equal(res.status, 200);
+    }
+    let project = await (await call("GET", `/api/admin/projects/${id}`)).json();
+    // Kind and type come from the stored file, not from what the request claimed.
+    assert.ok(project.media.every((m) => m.kind === "image" && m.mime === "image/png"));
+    assert.equal((await call("POST", `/api/admin/projects/${id}/flag`, { flag: "published", value: true })).status, 200);
+    const [primary, gallery] = project.media;
+    await call("DELETE", `/api/admin/media/${primary.id}`);
+    project = await (await call("GET", `/api/admin/projects/${id}`)).json();
+    assert.equal(project.media[0].id, gallery.id);
+    assert.equal(project.media[0].slot, "primary");
+    const last = await (await call("DELETE", `/api/admin/media/${gallery.id}`)).json();
+    assert.equal(last.unpublished, true);
+    project = await (await call("GET", `/api/admin/projects/${id}`)).json();
+    assert.equal(project.published, false);
+  });
+
+  test("deleted projects go to the trash and can be restored", async () => {
+    const { id } = await (await call("POST", "/api/admin/projects", { title: "Trash test", category: "videography" })).json();
+    assert.equal((await call("DELETE", `/api/admin/projects/${id}`)).status, 200);
+    assert.equal((await call("GET", `/api/admin/projects/${id}`)).status, 404);
+    assert.equal((await call("POST", `/api/admin/projects/${id}/restore`)).status, 200);
+    assert.equal((await call("GET", `/api/admin/projects/${id}`)).status, 200);
+  });
+
+  test("project order is saved as a whole and can't be undone by an old editor", async () => {
+    const before = await (await call("GET", "/api/admin/projects")).json();
+    const reversed = before.map((p) => p.id).reverse();
+    assert.equal((await call("POST", "/api/admin/projects/order", { ids: reversed })).status, 200);
+    const target = before[0];
+    await call("PUT", `/api/admin/projects/${target.id}`, { title: target.title, category: target.category, sortOrder: "-999" });
+    const after = await (await call("GET", "/api/admin/projects")).json();
+    assert.deepEqual(after.map((p) => p.id), reversed);
+  });
+
+  test("content is validated", async () => {
+    const res = await call("PUT", "/api/admin/content/contact", { email: "not an email" });
+    assert.equal(res.status, 400);
+    const ok = await call("PUT", "/api/admin/content/contact", { email: "hello@example.com", social_instagram: "instagram.com/addy" });
+    assert.equal(ok.status, 200);
+    const site = await (await fetch(`${BASE}/api/site`)).json();
+    assert.equal(site.content.contact.socials.find((s) => s.platform === "instagram").url, "https://instagram.com/addy");
+  });
+
+  test("social handles, the collaboration's accounts and the proof-of-work letter", async () => {
+    // A bare @handle becomes the profile's link; full links pass through.
+    assert.equal((await call("PUT", "/api/admin/content/contact", { email: "", social_instagram: "@addy.visuals", social_youtube: "https://youtube.com/@addy" })).status, 200);
+    let site = await (await fetch(`${BASE}/api/site`)).json();
+    const socials = site.content.contact.socials;
+    assert.equal(socials.find((s) => s.platform === "instagram").url, "https://www.instagram.com/addy.visuals");
+    assert.equal(socials.find((s) => s.platform === "youtube").url, "https://youtube.com/@addy");
+
+    // The gym's own accounts and the letter caption are saved with the experience section.
+    const exp = { title: "13 months", description: "d", months: 13, organisation: "Gym", responsibilities: "[]", gym_social_instagram: "@gym.page", letterCaption: "From the owner" };
+    assert.equal((await call("PUT", "/api/admin/content/experience", exp)).status, 200);
+    const bad = await call("PUT", "/api/admin/content/experience", { ...exp, gym_social_youtube: "http://" });
+    assert.equal(bad.status, 400);
+    site = await (await fetch(`${BASE}/api/site`)).json();
+    assert.equal(site.content.experience.socials[0].url, "https://www.instagram.com/gym.page");
+    assert.equal(site.content.experience.letterCaption, "From the owner");
+
+    // The letter is an uploadable slot of its own, shown in the page payload.
+    assert.equal(site.slots.letter, null);
+    const up = await (await fetch(`${BASE}/api/admin/upload`, { method: "PUT", headers: { "Content-Type": "image/png", Cookie: cookie }, body: png })).json();
+    assert.equal((await call("POST", "/api/admin/sections/letter/media", { src: up.url, width: 1, height: 1, alt: "Letter" })).status, 200);
+    site = await (await fetch(`${BASE}/api/site`)).json();
+    assert.equal(site.slots.letter.src, up.url);
+  });
+
+  test("content saves keep history and can be reverted (keeping current media)", async () => {
+    await call("PUT", "/api/admin/content/about", { greeting: "Hello", title: "First title", body: "One." });
+    await call("PUT", "/api/admin/content/about", { greeting: "Hello", title: "Second title", body: "Two." });
+    const { items } = await (await call("GET", "/api/admin/content/about/history")).json();
+    assert.ok(items.length >= 1);
+    assert.equal((await call("POST", "/api/admin/content/about/revert", { id: items[0].id })).status, 200);
+    const site = await (await fetch(`${BASE}/api/site`)).json();
+    assert.equal(site.content.about.title, "First title");
+    assert.equal((await call("POST", "/api/admin/content/about/revert", { id: 999999 })).status, 404);
+  });
+  test("deleted media can be restored, and a restored final work leads again", async () => {
+    const { id } = await (await call("POST", "/api/admin/projects", { title: "Undo media", category: "videography" })).json();
+    const upload = async () =>
+      (await (await fetch(`${BASE}/api/admin/upload`, { method: "PUT", headers: { "Content-Type": "image/png", Cookie: cookie }, body: png })).json()).url;
+    await call("POST", `/api/admin/projects/${id}/media`, { src: await upload(), width: 1, height: 1, slot: "primary" });
+    await call("POST", `/api/admin/projects/${id}/media`, { src: await upload(), width: 1, height: 1 });
+    const [primary] = (await (await call("GET", `/api/admin/projects/${id}`)).json()).media;
+    assert.equal((await (await call("DELETE", `/api/admin/media/${primary.id}`)).json()).promoted, true);
+    assert.equal((await call("POST", `/api/admin/media/${primary.id}/restore`)).status, 200);
+    const media = (await (await call("GET", `/api/admin/projects/${id}`)).json()).media;
+    assert.equal(media.length, 2);
+    assert.equal(media.find((m) => m.slot === "primary").id, primary.id);
+  });
+
+  test("the trash lists deleted projects; samples are removed to it and can be restored", async () => {
+    const { removed, ids } = await (await call("DELETE", "/api/admin/samples")).json();
+    assert.ok(removed > 0 && ids.length === removed);
+    const trash = await (await call("GET", "/api/admin/projects?trash=1")).json();
+    assert.ok(ids.every((sid) => trash.some((p) => p.id === sid)));
+    assert.equal((await (await call("POST", "/api/admin/projects/restore", { ids })).json()).changed, ids.length);
+    assert.equal((await (await call("GET", "/api/admin/projects?trash=1")).json()).filter((p) => ids.includes(p.id)).length, 0);
+  });
+
+  test("reading an enquiry doesn't change it; bad content fields come back by name", async () => {
+    const { items } = await (await call("GET", "/api/admin/enquiries")).json();
+    const e = items[0];
+    await call("PATCH", `/api/admin/enquiries/${e.id}`, { status: "new" });
+    assert.equal((await (await call("GET", `/api/admin/enquiries/${e.id}`)).json()).status, "new");
+    const bad = await (await call("PUT", "/api/admin/content/contact", { email: "x", social_youtube: "http://" })).json();
+    assert.ok(bad.errors.email);
+  });
+  test("section media can be replaced and undone; deleted files aren't served publicly", async () => {
+    const upload = async () =>
+      (await (await fetch(`${BASE}/api/admin/upload`, { method: "PUT", headers: { "Content-Type": "image/png", Cookie: cookie }, body: png })).json()).url;
+    const first = await upload();
+    await call("POST", "/api/admin/sections/about/media", { src: first, width: 1, height: 1 });
+    const replaced = await (await call("POST", "/api/admin/sections/about/media", { src: await upload(), width: 1, height: 1 })).json();
+    assert.ok(replaced.previous);
+    assert.equal((await fetch(`${BASE}${first}`)).status, 404); // replaced → hidden from the public
+    assert.equal((await call("POST", "/api/admin/sections/about/restore", { id: replaced.previous })).status, 200);
+    assert.equal((await fetch(`${BASE}${first}`)).status, 200);
+  });
+
+  test("devices list shows this session", async () => {
+    const { items } = await (await call("GET", "/api/admin/sessions")).json();
+    assert.ok(items.some((s) => s.current));
+  });
+  test("bulk enquiry actions, with undo for deletes", async () => {
+    const { items } = await (await call("GET", "/api/admin/enquiries")).json();
+    assert.ok(items.length > 0, "the public-site test should have created an enquiry");
+    const ids = items.map((e) => e.id);
+    assert.equal((await (await call("POST", "/api/admin/enquiries/bulk", { ids, status: "replied" })).json()).changed, ids.length);
+    assert.equal((await (await call("POST", "/api/admin/enquiries/bulk", { ids, delete: true })).json()).changed, ids.length);
+    assert.equal((await (await call("GET", "/api/admin/enquiries")).json()).items.length, 0);
+    assert.equal((await (await call("POST", "/api/admin/enquiries/restore", { ids })).json()).changed, ids.length);
+    assert.equal((await (await call("GET", "/api/admin/enquiries")).json()).items.length, ids.length);
+  });
+
+  test("backup is a gzip'd tar with the database and a restore note", async () => {
+    const res = await call("GET", "/api/admin/backup");
+    assert.equal(res.status, 200);
+    const tar = gunzipSync(Buffer.from(await res.arrayBuffer()));
+    const names = [];
+    for (let off = 0; off + 512 <= tar.length; ) {
+      const name = tar.subarray(off, off + 100).toString("utf8").replace(/\0.*$/s, "");
+      if (!name) break;
+      const size = parseInt(tar.subarray(off + 124, off + 136).toString("utf8").replace(/\0.*$/s, "").trim(), 8);
+      names.push(name);
+      if (name.endsWith("visuals.db")) assert.equal(tar.subarray(off + 512, off + 528).toString("latin1"), "SQLite format 3\0");
+      off += 512 + Math.ceil(size / 512) * 512;
+    }
+    assert.ok(names.includes("visuals-by-addy-backup/RESTORE.txt"));
+    assert.ok(names.includes("visuals-by-addy-backup/visuals.db"));
+  });
+});
+/* Last: it deliberately trips this IP's sign-in limit. */
+describe("sign-in limits", () => {
+  test("wrong passwords fail; spoofed X-Forwarded-For doesn't reset the limit", async () => {
+    let last;
+    for (let i = 0; i < 7; i++) {
+      last = await fetch(`${BASE}/api/admin/login`, {
+        ...json({ username: "nobody", password: "wrong" }),
+        headers: { "Content-Type": "application/json", "X-Forwarded-For": `10.0.0.${i}` },
+      });
+    }
+    assert.equal(last.status, 429);
+  });
+});

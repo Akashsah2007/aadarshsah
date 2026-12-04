@@ -1,0 +1,109 @@
+import type { CategorySlug } from "./categories";
+import type { ProjectCardData } from "./cards";
+import type { SiteContent } from "./content-types";
+import type { Enquiry, EnquiryStatus, Media, MediaLite, Project, ProjectWithMedia } from "./types";
+
+/* JSON shapes exchanged between the Express API and the React app. */
+
+/** Everything the public site needs; embedded in the HTML on first load. */
+export interface SitePayload {
+  content: SiteContent;
+  counts: Record<string, number>;
+  slots: {
+    hero: MediaLite | null;
+    about: MediaLite | null;
+    experience: MediaLite | null;
+    /** Proof-of-work letter for the collaboration. */
+    letter: MediaLite | null;
+    contact: MediaLite | null;
+    showreel: MediaLite | null;
+    disciplines: Partial<Record<CategorySlug, MediaLite | null>>;
+  };
+  projects: ProjectCardData[];
+}
+
+export interface ProjectPayload {
+  project: ProjectWithMedia;
+  prev: ProjectCardData | null;
+  next: ProjectCardData | null;
+  /** True when an unpublished project is shown to a signed-in admin. */
+  draft: boolean;
+}
+
+export interface AdminMe {
+  ok: true;
+  name: string;
+  newEnquiries: number;
+  maxUploadMb: number;
+  /** Where photo uploads go: this server, or straight to Vercel Blob. */
+  uploadTo: "server" | "blob";
+  /** Videos go straight to Cloudinary when it's set up; otherwise the same place as photos. */
+  videosTo: "cloudinary" | null;
+}
+
+/** Uploads whose files can't be loaded, with where in the admin to replace each one. */
+export interface MediaHealthPayload {
+  checked: number;
+  missing: { id: number; kind: string; label: string; href: string }[];
+}
+
+export interface DashboardPayload {
+  name: string;
+  published: number;
+  total: number;
+  collab: number;
+  counts: Record<EnquiryStatus | "all", number>;
+  recent: Enquiry[];
+  /** Enquiry notification emails that couldn't be sent in the last week. */
+  failedEmails: number;
+  samples: number;
+  checklist: { done: boolean; label: string; href: string }[];
+}
+
+export interface EnquiriesPayload {
+  items: Enquiry[];
+  counts: Record<EnquiryStatus | "all", number>;
+}
+
+export interface AdminContentPayload {
+  content: SiteContent;
+  /** Current media in each section slot, keyed by target ("profile", "discipline:videography"…). */
+  slots: Record<string, Media | null>;
+  maxUploadMb: number;
+}
+
+export interface SettingsPayload {
+  provider: "resend" | "smtp" | null;
+  /** Where the active email settings come from: environment variables win over the admin form. */
+  mailSource: "env" | "admin" | null;
+  /** The form's saved values (secrets are never sent back, only whether one is stored). */
+  mailForm: {
+    provider: "smtp" | "resend";
+    host: string;
+    port: number;
+    user: string;
+    from: string;
+    to: string;
+    hasPassword: boolean;
+    hasResendKey: boolean;
+  };
+  smtpHost: string;
+  recipient: string;
+  dataDir: string;
+  files: number;
+  bytes: number;
+  maxUploadBytes: number;
+  /** Automatic daily copies of the database (DATA_DIR/snapshots, last 7 kept). */
+  snapshots: { count: number; latest: string | null };
+  samples: number;
+}
+
+export type AdminProject = Project;
+
+export interface FormResult {
+  ok?: boolean;
+  message?: string;
+  error?: string;
+  errors?: Record<string, string>;
+  id?: number;
+}

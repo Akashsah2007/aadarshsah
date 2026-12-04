@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920">
+  <defs>
+    <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4e6c6" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#f4e6c6" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="pool" cx="540" cy="1530" r="460" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2d6a62" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#2d6a62" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .12"/></feComponentTransfer></filter>
+  </defs>
+  <rect width="1080" height="1920" fill="#031917"/>
+  <path d="M440 0 H640 L960 1600 H120Z" fill="url(#cone)"/>
+  <ellipse cx="540" cy="1560" rx="420" ry="70" fill="url(#pool)"/>
+  <g fill="#010b0a">
+    <circle cx="540" cy="760" r="62"/>
+    <path d="M470 830 h140 l40 260 l-40 12 l-30 -170 l-10 330 l26 300 h-56 l-30 -280 l-30 280 h-56 l26 -300 l-10 -330 l-30 170 l-40 -12z"/>
+    <rect x="150" y="1092" width="780" height="20" rx="10"/>
+    <rect x="170" y="980" width="52" height="244" rx="10"/>
+    <rect x="232" y="1004" width="34" height="196" rx="8"/>
+    <rect x="858" y="980" width="52" height="244" rx="10"/>
+    <rect x="814" y="1004" width="34" height="196" rx="8"/>
+  </g>
+  <g stroke="#f4e6c6" stroke-opacity=".6" stroke-width="4" fill="none">
+    <path d="M196 982 v240M884 982 v240"/>
+    <path d="M510 700 a62 62 0 0 1 60 0"/>
+  </g>
+  <rect width="1080" height="1920" filter="url(#grain)"/>
+  <g font-family="Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif" fill="#f6f1e7">
+    <text x="64" y="1720" font-size="128" letter-spacing="2">STRENGTH</text>
+    <text x="64" y="1830" font-size="128" letter-spacing="2" fill="none" stroke="#f6f1e7" stroke-width="3">SERIES</text>
+  </g>
+  <text x="64" y="1880" fill="#f6f1e7" fill-opacity=".7" font-family="Arial, sans-serif" font-size="24" letter-spacing="6" font-weight="700">SAMPLE FRAME · 9:16</text>
+  <text x="64" y="120" fill="#f6f1e7" fill-opacity=".8" font-family="Arial, sans-serif" font-size="28" letter-spacing="8" font-weight="700">EP. 04</text>
+</svg>

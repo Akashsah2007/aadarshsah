@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000,
+      "autoPort": true
+    },
+    {
+      "name": "test-copy",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:/Users/sahak/AppData/Local/Temp/claude/D--projects-akash-portfolio/ffe23544-d134-4a3c-9f29-30506ad041a9/scratchpad/test-server.mjs"],
+      "port": 3110
+    }
+  ]
+}

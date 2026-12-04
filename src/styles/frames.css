@@ -1,0 +1,449 @@
+/* ==========================================================================
+   VISUALS BY ADDY — immersive frames (loaded after polish.css)
+   Squircle portraits, moving work loops, the reel player and software tiles.
+   Media is never cropped: every frame follows the file's own ratio.
+   ========================================================================== */
+
+/* ---------- Squircle portrait frames (hero + about) ---------- */
+
+.sq-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--vr, 1);
+}
+/* A quiet light behind the shape. */
+.sq-frame::before {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  background: radial-gradient(closest-side, rgb(240 138 60 / 0.2), rgb(0 101 95 / 0.1) 56%, transparent 74%);
+  pointer-events: none;
+}
+.sq-shape {
+  position: absolute;
+  inset: 0;
+  clip-path: url(#shape-squircle);
+  background: radial-gradient(90% 80% at 70% 15%, rgb(30 138 128 / 0.75), var(--abyss) 70%);
+}
+.sq-shape > img,
+.sq-shape > video,
+.sq-shape > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* Hero: the squircle replaces the old rectangular viewfinder. */
+.hero-portrait {
+  padding: 20px 18px 0;
+}
+.viewfinder {
+  aspect-ratio: auto;
+  background: none;
+  box-shadow: none;
+  outline: none;
+}
+.viewfinder .viewfinder-image {
+  position: absolute;
+  inset: 0;
+}
+/* About: the same shape as the hero portrait. */
+.sq-frame.about-photo {
+  aspect-ratio: var(--vr, 4 / 5);
+  background: none;
+  box-shadow: none;
+}
+.about-visual {
+  padding-right: 14px;
+}
+
+/* ---------- The moving loop of work ---------- */
+
+.loop {
+  --gap: clamp(12px, 2vw, 20px);
+  --loop-h: clamp(150px, 22vw, 230px);
+  --loop-w: clamp(132px, 13vw, 176px);
+  position: relative;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.loop-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: loop-x var(--loop-dur, 48s) linear infinite;
+}
+.loop--reverse .loop-track {
+  animation-direction: reverse;
+}
+.loop-set {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--gap) 0 0;
+  display: flex;
+  gap: var(--gap);
+}
+.loop-card {
+  position: relative;
+  flex: none;
+  height: var(--loop-h);
+  aspect-ratio: var(--r, 4 / 3);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--teal-deep);
+  box-shadow:
+    0 0 0 1px rgb(1 63 60 / 0.1),
+    0 16px 28px -20px rgb(2 36 34 / 0.45);
+  transition:
+    transform 0.5s var(--ease-out),
+    box-shadow 0.5s;
+}
+.loop-card a {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.loop-card img,
+.loop-card video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.loop-card:hover,
+.loop-card:focus-within {
+  transform: translateY(-4px);
+  box-shadow:
+    0 0 0 1px var(--brass-line),
+    0 20px 34px -20px rgb(240 138 60 / 0.28);
+}
+.loop-caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 1px;
+  padding: 30px 12px 10px;
+  background: linear-gradient(transparent, rgb(2 26 25 / 0.82));
+  color: #fff;
+  line-height: 1.2;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.3s,
+    transform 0.4s var(--ease-out);
+  pointer-events: none;
+}
+.loop-caption small {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--champagne);
+}
+.loop-caption strong {
+  font-family: var(--font-heading);
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+.loop-card:hover .loop-caption,
+.loop-card:focus-within .loop-caption {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: none) {
+  .loop-caption {
+    opacity: 1;
+    transform: none;
+  }
+  .loop-card:hover {
+    transform: none;
+  }
+}
+.loop:hover .loop-track,
+.loop:focus-within .loop-track,
+.loop.is-idle .loop-track {
+  animation-play-state: paused;
+}
+@keyframes loop-x {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Vertical columns (beside the showreel). */
+.loop--y {
+  height: var(--loop-col-h, min(70vh, 640px));
+  width: var(--loop-w);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 8%, #000 92%, transparent);
+}
+.loop--y .loop-track {
+  flex-direction: column;
+  width: var(--loop-w);
+  height: max-content;
+  animation-name: loop-y;
+}
+.loop--y .loop-set {
+  flex-direction: column;
+  padding: 0 0 var(--gap);
+}
+.loop--y .loop-card {
+  height: auto;
+  width: var(--loop-w);
+}
+@keyframes loop-y {
+  to {
+    transform: translateY(-50%);
+  }
+}
+
+.work-loop {
+  margin-top: clamp(28px, 4vw, 48px);
+  padding-block: 6px 14px;
+}
+@media (max-width: 44.99rem) {
+  .loop {
+    --loop-h: 150px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loop-track {
+    animation: none;
+  }
+  .loop--x {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+    scrollbar-width: thin;
+  }
+  .loop--y {
+    overflow-y: auto;
+  }
+  .loop-set[aria-hidden="true"] {
+    display: none;
+  }
+}
+
+/* ---------- The showreel: a glow of its own colours, moving columns either side ---------- */
+
+.showreel {
+  overflow: hidden;
+}
+.showreel-glow {
+  position: absolute;
+  inset: -10%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(80px) saturate(1.1);
+  opacity: 0.16;
+  transform: scale(1.1);
+  pointer-events: none;
+}
+.showreel > .container {
+  position: relative;
+}
+.showreel-stage {
+  /* Sized from the reel's ratio, centred under the heading. */
+  --pad: clamp(8px, 1.6vw, 16px);
+  width: calc(min(70vh, 640px) * var(--r, 1.7778) + var(--pad) * 2);
+  max-width: 100%;
+  margin-inline: auto;
+  border-radius: 22px;
+  background: rgb(0 0 0 / 0.3);
+  box-shadow: 0 50px 90px -50px rgb(0 0 0 / 0.8);
+}
+.reel {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--r, 16 / 9);
+  margin-inline: auto;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #000;
+}
+.reel video,
+.reel-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: pointer;
+}
+.reel-controls {
+  position: absolute;
+  inset: auto 10px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.reel-controls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  min-width: 40px;
+  justify-content: center;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--on-teal-line);
+  background: rgb(2 36 34 / 0.78);
+  color: var(--on-teal);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    background-color 0.25s,
+    color 0.25s;
+}
+.reel-controls button:hover {
+  background: var(--paper);
+  color: var(--teal);
+}
+.reel-controls svg {
+  width: 16px;
+  height: 16px;
+}
+.reel-full {
+  margin-left: auto;
+}
+@media (max-width: 44.99rem) {
+  .showreel-glow {
+    display: none;
+  }
+}
+
+/* ---------- Software tiles ---------- */
+
+.credit {
+  --icon: clamp(36px, 3.2vw, 46px);
+  gap: 6px;
+  min-height: 0;
+  padding-block: 20px;
+}
+.credit dd {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.credit dd span {
+  min-width: 0;
+}
+.credit-icon {
+  flex: none;
+  width: var(--icon);
+  height: var(--icon);
+  overflow: visible;
+  filter: drop-shadow(0 6px 8px rgb(2 36 34 / 0.16));
+  transition: transform 0.4s var(--ease-out);
+}
+.credit:hover .credit-icon {
+  transform: translateY(-3px) rotate(-4deg);
+}
+.credit dt {
+  padding-left: calc(var(--icon) + 14px);
+  text-align: left;
+}
+
+/* ---------- Home button + social handles ---------- */
+
+.main-nav .nav-home {
+  gap: 6px;
+}
+.main-nav .nav-home svg {
+  width: 15px;
+  height: 15px;
+  margin-top: -1px;
+}
+.social-row .social-handle {
+  width: auto;
+  height: 42px;
+  padding: 0 16px 0 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.social-chip > span:last-child {
+  display: grid;
+  line-height: 1.15;
+}
+.social-chip small {
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- Frames everywhere: softer corners, a light that follows the pointer's hover ---------- */
+
+.frame {
+  border-radius: 12px;
+}
+.thumb {
+  box-shadow:
+    0 0 0 1px rgb(1 63 60 / 0.08),
+    0 16px 30px -22px rgb(2 36 34 / 0.45);
+  transition:
+    transform 0.5s var(--ease-out),
+    box-shadow 0.5s;
+}
+.thumb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.14) 50%, transparent 62%);
+  transform: translateX(-120%);
+  transition: transform 0.9s var(--ease-out);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  a:hover .thumb {
+    transform: translateY(-4px);
+    box-shadow:
+      0 0 0 1px var(--brass-line),
+      0 22px 38px -22px rgb(240 138 60 / 0.28);
+  }
+  a:hover .thumb::before {
+    transform: translateX(120%);
+  }
+}
+.player {
+  position: relative;
+  isolation: isolate;
+}
+.player .frame {
+  border-radius: 16px;
+  box-shadow: 0 40px 80px -44px rgb(2 36 34 / 0.7);
+}
+/* The work's own colours glow behind it. */
+.player[data-ambient]::before {
+  content: "";
+  position: absolute;
+  inset: -6% -4%;
+  z-index: -1;
+  background: var(--ambient) center / cover no-repeat;
+  filter: blur(50px) saturate(1.2);
+  opacity: 0.26;
+  border-radius: 30px;
+  pointer-events: none;
+}
+@media (max-width: 44.99rem) {
+  .player[data-ambient]::before {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thumb,
+  .loop-card {
+    transition: none;
+  }
+}

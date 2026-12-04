@@ -1,0 +1,243 @@
+import { CATEGORIES, getCategory, isCategory } from "@/lib/categories";
+import { liteOf, portfolioOnly, projectHref, toCard } from "@/lib/cards";
+import { paragraphs } from "@/lib/format";
+import { categoryDescription, contactDescription, pageTitle, projectDescription, SITE_NAME as SITE, workDescription } from "@/lib/seo";
+import type { SitePayload } from "@/lib/payloads";
+import type { Media, Project } from "@/lib/types";
+import { getContent } from "./content";
+import { getMedia } from "./media";
+import { countByCategory, getProjectBySlug, listProjects } from "./projects";
+
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+/* Builds what the public site needs, in one go — served as JSON and embedded in the HTML. */
+export async function buildSitePayload(): Promise<SitePayload> {
+  const content = await getContent();
+  const { profile, about, experience, contact, services, showreel } = content;
+  const hero = liteOf(await getMedia(profile.portraitId), profile.name);
+  return {
+    content,
+    counts: await countByCategory(),
+    slots: {
+      hero,
+      about: liteOf(await getMedia(about.portraitId), profile.name) ?? (hero?.kind !== "embed" ? hero : null),
+      experience: liteOf(await getMedia(experience.mediaId), experience.organisation),
+      letter: liteOf(await getMedia(experience.letterId), `Letter from ${experience.organisation || "the collaboration"}`),
+      contact: liteOf(await getMedia(contact.mediaId)),
+      showreel: liteOf(await getMedia(showreel.mediaId), "Showreel"),
+      disciplines: Object.fromEntries(
+        await Promise.all(
+          CATEGORIES.map(async (c) => [c.slug, liteOf(await getMedia(services.disciplines.find((d) => d.slug === c.slug)?.mediaId), c.label)] as const)
+        )
+      ),
+    },
+    projects: (await listProjects({ publishedOnly: true })).map(toCard),
+  };
+}
+
+export interface PageMeta {
+  title: string;
+  description: string;
+  status: number;
+  type?: "website" | "profile" | "article";
+  image?: string;
+  imageAlt?: string;
+  author?: string;
+  /** Overrides the request path, e.g. a project reached through the wrong category. */
+  canonicalPath?: string;
+  /** schema.org graph for search engines. */
+  jsonLd?: object;
+  /** Plain HTML for crawlers that don't run JavaScript; React replaces it as soon as it starts. */
+  body?: string;
+}
+
+const still = (m: Media | null | undefined) => (m ? m.poster || (m.kind === "image" ? m.src : "") : "");
+const iso = (d: string) => (d.includes("T") ? d : `${d.replace(" ", "T")}Z`);
+const html = (text: string) => paragraphs(text).map((p) => `<p>${esc(p)}</p>`).join("");
+const projectList = (ps: Project[]) =>
+  ps.length
+    ? `<ul>${ps.map((p) => `<li><a href="${projectHref(p)}">${esc(p.title)}</a>${p.summary ? ` — ${esc(p.summary)}` : ""}</li>`).join("")}</ul>`
+    : "";
+
+function shell(inner: string): string {
+  const links: [string, string][] = [["/", "Home"], ["/work", "Work"], ...CATEGORIES.map((c): [string, string] => [`/work/${c.slug}`, c.label]), ["/contact", "Contact"]];
+  return `<div class="seo-fallback"><header><a href="/">${SITE}</a><nav>${links.map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join(" · ")}</nav></header><main>${inner}</main></div>`;
+}
+
+/* Title, description, structured data and crawler content for the first HTML response. */
+export async function metaFor(pathname: string, origin: string): Promise<PageMeta> {
+  const { copy, profile, about, contact, services } = await getContent();
+  const title = (page: string) => pageTitle(page, profile.name);
+  const abs = (u: string) => (/^https?:\/\//.test(u) ? u : origin + u);
+  const parts = pathname.replace(/\/+$/, "").split("/").filter(Boolean);
+  const notFound: PageMeta = { title: "Page not found", description: copy.seoDescription, status: 404 };
+  if (parts[0] === "admin") return { title: `Admin — ${SITE}`, description: "", status: 200 };
+
+  const portrait = still(await getMedia(profile.portraitId));
+  const socials = contact.socials.map((s) => s.url).filter(Boolean);
+  const [givenName, ...rest] = profile.name.trim().split(/\s+/);
+  // How people may type the name: "Aadarsh Sah" is also commonly spelled "Adarsh Sah".
+  const variants = [...new Set(["Addy", SITE, profile.name.replace(/^Aa/i, "A"), profile.name.replace(/\s+/g, "")].filter((v) => v && v !== profile.name))];
+  const person = {
+    "@type": "Person",
+    "@id": `${origin}/#person`,
+    name: profile.name,
+    alternateName: variants,
+    givenName,
+    ...(rest.length && { familyName: rest.join(" ") }),
+    url: `${origin}/`,
+    mainEntityOfPage: `${origin}/`,
+    jobTitle: "Videographer, Video Editor, Motion Graphics Artist & Graphic Designer",
+    description: profile.intro,
+    knowsAbout: CATEGORIES.map((c) => c.label),
+    ...(portrait && { image: abs(portrait) }),
+    ...(socials.length && { sameAs: socials }),
+    ...(contact.email && { email: `mailto:${contact.email}` }),
+    ...(profile.location && { homeLocation: { "@type": "Place", name: profile.location } }),
+  };
+  // The site is named after its owner (it lives at their name's domain), so searches for the name find it.
+  const website = {
+    "@type": "WebSite",
+    "@id": `${origin}/#website`,
+    url: `${origin}/`,
+    name: profile.name,
+    alternateName: [SITE, new URL(origin).host.replace(/^www\./, "")],
+    inLanguage: "en",
+    publisher: { "@id": person["@id"] },
+    about: { "@id": person["@id"] },
+  };
+  const graph = (...nodes: object[]) => ({ "@context": "https://schema.org", "@graph": [website, person, ...nodes] });
+  const crumbs = (...items: [string, string][]) => ({
+    "@type": "BreadcrumbList",
+    itemListElement: [["Home", "/"], ...items].map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: origin + path })),
+  });
+  const page = (type: string, path: string, name: string, description: string) => ({
+    "@type": type,
+    "@id": `${origin}${path}#page`,
+    url: origin + path,
+    name,
+    description,
+    isPartOf: { "@id": website["@id"] },
+    inLanguage: "en",
+  });
+  const common = { author: profile.name, status: 200 };
+  // Collaboration pieces appear only in the Experience section, so page lists leave them out too.
+  const projects = parts.length < 3 ? portfolioOnly(await listProjects({ publishedOnly: true })) : [];
+
+  if (parts.length === 0) {
+    return {
+      ...common,
+      title: copy.seoTitle,
+      description: copy.seoDescription,
+      type: "profile",
+      image: portrait || undefined,
+      imageAlt: portrait ? profile.name : undefined,
+      jsonLd: graph({ ...page("ProfilePage", "/", copy.seoTitle, copy.seoDescription), mainEntity: { "@id": person["@id"] } }),
+      body: shell(
+        `<h1>${esc(profile.greeting)} ${esc(profile.name)}</h1><p>${esc(profile.intro)}</p><p>${esc(profile.tagline)}</p>${html(profile.description)}` +
+          `<h2>Selected work</h2>${projectList(projects)}<h2>${esc(about.title)}</h2>${html(about.body)}` +
+          `<h2>Work together</h2><p><a href="/contact">Start a project</a></p>`
+      ),
+    };
+  }
+
+  if (parts[0] === "contact" && parts.length === 1) {
+    const description = contactDescription(profile.name);
+    return {
+      ...common,
+      title: title("Start a project"),
+      description,
+      jsonLd: graph(page("ContactPage", "/contact", title("Start a project"), description), crumbs(["Contact", "/contact"])),
+      body: shell(`<h1>Start a project</h1><p>${esc(description)}</p>${contact.email ? `<p><a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a></p>` : ""}`),
+    };
+  }
+
+  if (parts[0] !== "work") return notFound;
+
+  if (parts.length === 1) {
+    const description = workDescription(profile.name);
+    return {
+      ...common,
+      title: title("Work"),
+      description,
+      jsonLd: graph(page("CollectionPage", "/work", title("Work"), description), crumbs(["Work", "/work"])),
+      body: shell(`<h1>Work</h1><p>${esc(description)}</p>${projectList(projects)}`),
+    };
+  }
+
+  const c = getCategory(parts[1]);
+  if (!c || parts.length > 3) return notFound;
+
+  if (parts.length === 2) {
+    const d = services.disciplines.find((x) => x.slug === c.slug);
+    const description = categoryDescription(c.label, profile.name, d?.description);
+    const path = `/work/${c.slug}`;
+    return {
+      ...common,
+      title: title(c.label),
+      description,
+      jsonLd: graph(page("CollectionPage", path, title(c.label), description), crumbs(["Work", "/work"], [c.label, path])),
+      body: shell(`<h1>${esc(c.label)}</h1>${d?.tagline ? `<p>${esc(d.tagline)}</p>` : ""}<p>${esc(description)}</p>${projectList(projects.filter((p) => p.category === c.slug))}`),
+    };
+  }
+
+  if (!isCategory(parts[1])) return notFound;
+  const p = await getProjectBySlug(parts[2]);
+  if (!p || !p.published) return notFound;
+  const pc = getCategory(p.category)!;
+  const path = projectHref(p);
+  const cover = still(p.cover);
+  const image = cover && !cover.endsWith(".svg") ? cover : undefined;
+  const description = projectDescription(p.title, pc.label, profile.name, p.summary);
+  const facts = [["Client", p.client], ["Year", p.year], ["Role", p.role], ["Tools", p.software.join(", ")]].filter(([, v]) => v);
+  const story = pc.fields.filter((f) => p.details[f.key]?.trim()).map((f) => `<h2>${esc(f.label)}</h2>${html(p.details[f.key])}`).join("");
+  // Each video on the page (with a thumbnail) is described, so it can show in Google's video results.
+  const videos = p.media
+    .filter((m) => (m.kind === "video" || m.kind === "embed") && m.poster)
+    .slice(0, 10)
+    .map((m, i, all) => ({
+      "@type": "VideoObject",
+      name: all.length > 1 ? `${p.title} (${i + 1})` : p.title,
+      description: m.caption || description,
+      thumbnailUrl: abs(m.poster),
+      uploadDate: iso(p.createdAt),
+      ...(m.duration > 0 && { duration: `PT${Math.round(m.duration)}S` }),
+      ...(m.kind === "embed" ? { embedUrl: m.src } : { contentUrl: abs(m.src) }),
+      ...(m.width && m.height && { width: m.width, height: m.height }),
+      creator: { "@id": person["@id"] },
+      isPartOf: { "@id": `${origin}${path}#work` },
+    }));
+  return {
+    ...common,
+    title: title(p.title),
+    description,
+    type: "article",
+    image,
+    imageAlt: image ? p.cover?.alt || p.title : undefined,
+    canonicalPath: path,
+    jsonLd: graph(
+      {
+        "@type": "CreativeWork",
+        "@id": `${origin}${path}#work`,
+        url: origin + path,
+        name: p.title,
+        description,
+        genre: pc.label,
+        creator: { "@id": person["@id"] },
+        datePublished: iso(p.createdAt),
+        dateModified: iso(p.updatedAt),
+        ...(image && { image: abs(image) }),
+        ...(p.software.length && { keywords: p.software.join(", ") }),
+        ...(p.link && { sameAs: p.link }),
+      },
+      ...videos,
+      crumbs(["Work", "/work"], [pc.label, `/work/${pc.slug}`], [p.title, path])
+    ),
+    body: shell(
+      `<h1>${esc(p.title)}</h1><p>${esc(description)}</p>` +
+        (facts.length ? `<dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : "") +
+        story +
+        `<p><a href="/work/${pc.slug}">All ${esc(pc.label.toLowerCase())}</a></p>`
+    ),
+  };
+}

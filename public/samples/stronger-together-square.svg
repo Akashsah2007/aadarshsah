@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080">
+  <defs>
+    <radialGradient id="light" cx="70%" cy="10%" r="90%">
+      <stop offset="0" stop-color="#1e8a80"/>
+      <stop offset=".5" stop-color="#00655f"/>
+      <stop offset="1" stop-color="#022422"/>
+    </radialGradient>
+    <radialGradient id="plate" cx="40%" cy="35%" r="70%">
+      <stop offset="0" stop-color="#0a3c38"/>
+      <stop offset="1" stop-color="#022422"/>
+    </radialGradient>
+    <path id="ring" d="M330 380m-232 0a232 232 0 1 1 464 0a232 232 0 1 1 -464 0"/>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .08"/></feComponentTransfer></filter>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#light)"/>
+
+  <circle cx="330" cy="380" r="290" fill="url(#plate)" stroke="#f7c873" stroke-opacity=".55" stroke-width="3"/>
+  <text fill="#f7c873" fill-opacity=".75" font-family="Arial, sans-serif" font-weight="700" font-size="19" letter-spacing="6">
+    <textPath href="#ring" textLength="1440" lengthAdjust="spacing">OLYMPIC · 20 KG · 44 LB · STRONGER TOGETHER · OLYMPIC · 20 KG ·</textPath>
+  </text>
+  <circle cx="330" cy="380" r="204" fill="#033431" stroke="#f7c873" stroke-opacity=".2" stroke-width="2"/>
+  <circle cx="330" cy="380" r="90" fill="#022422" stroke="#f7c873" stroke-opacity=".6" stroke-width="3"/>
+  <circle cx="330" cy="380" r="26" fill="#013f3c" stroke="#f7c873" stroke-opacity=".5" stroke-width="2"/>
+  <text x="330" y="282" text-anchor="middle" font-family="Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif" font-size="76" fill="#f7c873">20 KG</text>
+
+  <g font-family="Arial, sans-serif" font-weight="700" letter-spacing="5">
+    <text x="1028" y="96" text-anchor="end" font-size="20" fill="#f7c873">COMMUNITY OPEN DAY</text>
+    <text x="1028" y="128" text-anchor="end" font-size="17" fill="#f6f1e7" fill-opacity=".6">ALL LEVELS WELCOME</text>
+  </g>
+  <path d="M640 160H1028" stroke="#f7c873" stroke-opacity=".5" stroke-width="2"/>
+
+  <g font-family="Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif" font-size="196">
+    <text x="48" y="880" fill="#f6f1e7">STRONGER</text>
+    <text x="48" y="1048" fill="none" stroke="#f7c873" stroke-width="3">TOGETHER</text>
+  </g>
+  <text x="48" y="64" fill="#f6f1e7" fill-opacity=".55" font-family="Arial, sans-serif" font-size="18" letter-spacing="5" font-weight="700">SAMPLE DESIGN · 1:1</text>
+  <rect width="1080" height="1080" filter="url(#grain)"/>
+</svg>
