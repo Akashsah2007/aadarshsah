@@ -4,10 +4,13 @@ import { paragraphs } from "@/lib/format";
 import { GYM_PATH, gymDescription, gymName, gymPeriod } from "@/lib/gym";
 import { categoryDescription, contactDescription, pageTitle, projectDescription, SITE_NAME as SITE, workDescription } from "@/lib/seo";
 import type { ProjectPayload, SitePayload } from "@/lib/payloads";
-import type { Media, Project, ProjectWithMedia } from "@/lib/types";
+import type { Media, MediaLite, Project, ProjectWithMedia } from "@/lib/types";
 import { getContent } from "./content";
 import { getMedia } from "./media";
 import { countByCategory, getProjectBySlug, listProjects, neighbours } from "./projects";
+
+/** The picture in the browser tab, used in the hero until a photo is uploaded in the admin. */
+const DEFAULT_PORTRAIT: MediaLite = { kind: "image", src: "/profile.webp", poster: "", thumb: "", width: 512, height: 512, duration: 0, alt: "", caption: "" };
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
@@ -17,25 +20,28 @@ export async function buildSitePayload(): Promise<SitePayload> {
   const { profile, about, experience, contact, services, showreel } = content;
   // The database is a network away on Vercel: ask for everything at once rather than one after another.
   const slot = async (id: number | null | undefined, alt?: string) => liteOf(await getMedia(id), alt);
-  const [hero, aboutPhoto, experienceMedia, letter, contactMedia, reel, disciplines, counts, projects] = await Promise.all([
+  const [ownPhoto, aboutPhoto, experienceMedia, letter, certificate, contactMedia, reel, disciplines, counts, projects] = await Promise.all([
     slot(profile.portraitId, profile.name),
     slot(about.portraitId, profile.name),
     slot(experience.mediaId, experience.organisation),
     slot(experience.letterId, `Letter from ${experience.organisation || "the collaboration"}`),
+    slot(experience.certificateId, `Certificate from ${experience.organisation || "the collaboration"}`),
     slot(contact.mediaId),
     slot(showreel.mediaId, "Showreel"),
     Promise.all(CATEGORIES.map(async (c) => [c.slug, await slot(services.disciplines.find((d) => d.slug === c.slug)?.mediaId, c.label)] as const)),
     countByCategory(),
     listProjects({ publishedOnly: true }),
   ]);
+  const hero = ownPhoto ?? { ...DEFAULT_PORTRAIT, alt: profile.name };
   return {
     content,
     counts,
     slots: {
       hero,
-      about: aboutPhoto ?? (hero?.kind !== "embed" ? hero : null),
+      about: aboutPhoto ?? (hero.kind !== "embed" ? hero : null),
       experience: experienceMedia,
       letter,
+      certificate,
       contact: contactMedia,
       showreel: reel,
       disciplines: Object.fromEntries(disciplines),

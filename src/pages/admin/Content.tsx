@@ -354,7 +354,15 @@ export default function ContentAdmin() {
           target="letter"
           media={slot("letter")}
           label="Proof of work — your letter"
-          hint="A photo or scan of the experience / recommendation letter. Shown at the end of the gym page; tapping it opens it full size."
+          hint="A photo or scan of the experience / recommendation letter. Shown in the gym section on the home page and at the end of the gym page; tapping it opens it full size."
+          maxMb={maxMb}
+          allowEmbed={false}
+        />
+        <SectionMediaField
+          target="certificate"
+          media={slot("certificate")}
+          label="Certificate"
+          hint="A photo or scan of your certificate from the gym. Shown with the letter in the gym section; tapping it opens it full size."
           maxMb={maxMb}
           allowEmbed={false}
         />
@@ -384,6 +392,10 @@ export default function ContentAdmin() {
           <label className="a-field">
             <span>Line under the letter (optional)</span>
             <input name="letterCaption" defaultValue={c.experience.letterCaption} maxLength={160} placeholder="e.g. Letter from the gym owner, 2025" />
+          </label>
+          <label className="a-field">
+            <span>Line under the certificate (optional)</span>
+            <input name="certificateCaption" defaultValue={c.experience.certificateCaption} maxLength={160} placeholder="e.g. Certificate of appreciation, 2026" />
           </label>
           <h3 className="a-subhead">The collaboration&apos;s social accounts</h3>
           <p className="a-hint">Where the work was published. Type a handle (@name) or paste the link. Shown as icons on the gym page.</p>

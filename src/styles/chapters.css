@@ -173,49 +173,8 @@
   }
 }
 
-/* ---------- The gym on the home page ---------- */
+/* ---------- The gym page ---------- */
 
-.gym-teaser-grid {
-  display: grid;
-  gap: 40px;
-  align-items: center;
-}
-.gym-teaser-copy {
-  display: grid;
-  justify-items: start;
-  gap: 16px;
-}
-.gym-teaser-copy .slate {
-  margin: 0;
-}
-.gym-teaser .h-section {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: clamp(2.6rem, 1.2rem + 5vw, 5.6rem);
-  line-height: 0.96;
-  letter-spacing: 0.005em;
-  overflow-wrap: anywhere;
-}
-.gym-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px 20px;
-}
-.gym-logo {
-  flex: none;
-  width: clamp(64px, 8vw, 92px);
-  aspect-ratio: 1;
-  position: relative;
-  overflow: hidden;
-  border-radius: 14px;
-  background: var(--abyss);
-}
-.gym-period {
-  margin: 0;
-  font-weight: 600;
-  color: var(--champagne);
-}
 .gym-tagline {
   margin: 0;
   max-width: 34ch;
@@ -230,50 +189,6 @@
   max-width: 56ch;
   color: var(--on-teal-muted);
 }
-.gym-chips {
-  list-style: none;
-  margin: 0 0 8px;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.gym-chips li {
-  padding: 6px 12px;
-  border: 1px solid var(--on-teal-line);
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 500;
-}
-.gym-lead {
-  width: min(100%, calc(min(60svh, 480px) * var(--r)));
-  justify-self: center;
-}
-.gym-lead a {
-  display: grid;
-  gap: 14px;
-}
-.gym-lead-caption {
-  display: grid;
-  gap: 2px;
-}
-.gym-lead-caption small {
-  font-size: 0.8rem;
-  color: var(--champagne);
-}
-.gym-lead-caption strong {
-  font-family: var(--font-heading);
-  font-weight: 800;
-  line-height: 1.3;
-}
-@media (min-width: 68.75rem) {
-  .gym-teaser-grid:not(.gym-teaser-grid--solo) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 72px;
-  }
-}
-
-/* ---------- The gym page ---------- */
 
 .gym-hero {
   padding-block: clamp(28px, 4vw, 52px) clamp(56px, 7vw, 96px);
@@ -423,32 +338,35 @@
 .gym-work .h-section {
   margin-bottom: clamp(28px, 4vw, 48px);
 }
-.gym-letter-grid {
+.gym-proof .h-section {
+  margin-bottom: clamp(28px, 4vw, 48px);
+}
+.gym-proof-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 48px clamp(32px, 6vw, 88px);
+}
+.gym-proof-list figure {
   display: grid;
-  gap: 36px;
-  align-items: center;
+  gap: 18px;
+  width: min(100%, 520px, calc(70svh * var(--r)));
+  margin: 0;
 }
-.gym-letter .body-muted {
-  margin: 14px 0;
-}
-.gym-letter-sheet {
+.gym-proof-sheet {
   display: block;
-  width: min(100%, calc(70svh * var(--r)));
   aspect-ratio: var(--r);
-  justify-self: center;
   background: var(--paper-hi);
   box-shadow: 0 30px 60px -40px rgb(1 63 60 / 0.6);
 }
-.gym-letter-sheet img {
+.gym-proof-sheet img {
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
-@media (min-width: 45rem) {
-  .gym-letter-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 72px;
-  }
+.gym-proof-list figcaption {
+  display: grid;
+  gap: 2px;
 }
 .empty-note a {
   color: var(--teal);
@@ -514,7 +432,6 @@
 
   /* The next steps arrive one after another. */
   .js [data-reveal] .contact-steps li,
-  .js [data-reveal] .gym-chips li,
   .js [data-reveal] .about-follow li {
     opacity: 0;
     transform: translate3d(0, 12px, 0);
@@ -523,21 +440,20 @@
       transform 0.6s var(--ease-out);
   }
   .js [data-reveal].is-in .contact-steps li,
-  .js [data-reveal].is-in .gym-chips li,
   .js [data-reveal].is-in .about-follow li {
     opacity: 1;
     transform: none;
   }
-  .js [data-reveal].is-in :is(.contact-steps, .gym-chips, .about-follow) li:nth-child(1) {
+  .js [data-reveal].is-in :is(.contact-steps, .about-follow) li:nth-child(1) {
     transition-delay: 0.15s;
   }
-  .js [data-reveal].is-in :is(.contact-steps, .gym-chips, .about-follow) li:nth-child(2) {
+  .js [data-reveal].is-in :is(.contact-steps, .about-follow) li:nth-child(2) {
     transition-delay: 0.23s;
   }
-  .js [data-reveal].is-in :is(.contact-steps, .gym-chips, .about-follow) li:nth-child(3) {
+  .js [data-reveal].is-in :is(.contact-steps, .about-follow) li:nth-child(3) {
     transition-delay: 0.31s;
   }
-  .js [data-reveal].is-in :is(.contact-steps, .gym-chips, .about-follow) li:nth-child(n + 4) {
+  .js [data-reveal].is-in :is(.contact-steps, .about-follow) li:nth-child(n + 4) {
     transition-delay: 0.39s;
   }
 

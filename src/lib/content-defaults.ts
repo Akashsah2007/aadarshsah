@@ -42,6 +42,8 @@ export const DEFAULT_CONTENT: SiteContent = {
     socials: [],
     letterId: null,
     letterCaption: "",
+    certificateId: null,
+    certificateCaption: "",
     navLabel: "Gym",
     workTitle: "Work from *the gym*",
     story: "",

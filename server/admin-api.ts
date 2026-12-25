@@ -255,6 +255,7 @@ adminApi.get("/media-health", async (_req, res) => {
   for (const d of c.services.disciplines) section(d.mediaId, `${d.title} tile`, "/admin/content#services");
   section(c.experience.mediaId, "Gym logo", "/admin/content#experience");
   section(c.experience.letterId, "Proof-of-work letter", "/admin/content#experience");
+  section(c.experience.certificateId, "Gym certificate", "/admin/content#experience");
   section(c.about.portraitId, "About photo", "/admin/content#about");
   section(c.contact.mediaId, "Contact image", "/admin/content#contact");
 
@@ -766,6 +767,7 @@ adminApi.put("/content/:section", async (req, res) => {
         ),
         socials: gym.socials,
         letterCaption: str(b, "letterCaption", 160),
+        certificateCaption: str(b, "certificateCaption", 160),
         navLabel: str(b, "navLabel", 24) || DEFAULT_CONTENT.experience.navLabel,
         workTitle: str(b, "workTitle", 140) || DEFAULT_CONTENT.experience.workTitle,
         story: str(b, "story", 5000),

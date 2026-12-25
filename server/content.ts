@@ -42,6 +42,7 @@ export function targetMediaId(c: SiteContent, t: SectionMediaTarget): number | n
   }
   if (t === "profile" || t === "about") return c[t].portraitId;
   if (t === "letter") return c.experience.letterId ?? null;
+  if (t === "certificate") return c.experience.certificateId ?? null;
   return c[t as "experience" | "contact" | "showreel"].mediaId;
 }
 
@@ -60,6 +61,8 @@ export async function setTargetMediaId(t: SectionMediaTarget, id: number | null)
     }, NO_HISTORY);
   } else if (t === "letter") {
     await saveContent("experience", { ...c.experience, letterId: id }, NO_HISTORY);
+  } else if (t === "certificate") {
+    await saveContent("experience", { ...c.experience, certificateId: id }, NO_HISTORY);
   } else if (t === "profile" || t === "about") {
     await saveContent(t, { ...c[t], portraitId: id } as SiteContent[typeof t], NO_HISTORY);
   } else {

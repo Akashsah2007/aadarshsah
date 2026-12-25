@@ -71,7 +71,7 @@ export function Hero({
         </div>
 
         <figure className="hero-portrait">
-          {/* The owner's photo, still and whole: the squircle follows its own ratio. The lens stands in until one is uploaded. */}
+          {/* The owner's photo, still and whole: the squircle follows its own ratio. The tab icon's portrait stands in until one is uploaded. */}
           <div className="viewfinder">
             <SquircleFrame ratio={portrait ? portraitRatio : 4 / 5}>
               <div className="viewfinder-image">

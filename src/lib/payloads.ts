@@ -15,6 +15,7 @@ export interface SitePayload {
     experience: MediaLite | null;
     /** Proof-of-work letter for the collaboration. */
     letter: MediaLite | null;
+    certificate: MediaLite | null;
     contact: MediaLite | null;
     showreel: MediaLite | null;
     disciplines: Partial<Record<CategorySlug, MediaLite | null>>;

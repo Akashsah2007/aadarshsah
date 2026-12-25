@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 
 const PORT = 3900 + Math.floor(Math.random() * 90);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -20,13 +21,13 @@ let dataDir;
 
 const json = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-before(async () => {
-  dataDir = mkdtempSync(path.join(tmpdir(), "vba-test-"));
-  server = spawn(process.execPath, ["dist/server/index.mjs"], {
+/** Starts the built server on a data folder and waits until it answers. */
+async function boot(port, dir) {
+  const child = spawn(process.execPath, ["dist/server/index.mjs"], {
     env: {
       ...process.env,
-      PORT: String(PORT),
-      DATA_DIR: dataDir,
+      PORT: String(port),
+      DATA_DIR: dir,
       ADMIN_USERNAME: "tester",
       ADMIN_PASSWORD: PASSWORD,
       SESSION_SECRET: "test-secret-0123456789abcdef0123456789abcdef",
@@ -45,19 +46,30 @@ before(async () => {
   });
   for (let i = 0; i < 100; i++) {
     try {
-      if ((await fetch(`${BASE}/api/site`)).ok) return;
+      if ((await fetch(`http://127.0.0.1:${port}/api/site`)).ok) return child;
     } catch {
       /* not up yet */
     }
     await new Promise((r) => setTimeout(r, 100));
   }
+  child.kill();
   throw new Error("Server did not start — run `npm run build` first.");
+}
+
+/** Stops it and waits until it lets go of the database (Windows locks open files). */
+async function stop(child) {
+  if (child && child.exitCode === null) await new Promise((r) => (child.once("exit", r), child.kill()));
+}
+const removeDir = (dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+
+before(async () => {
+  dataDir = mkdtempSync(path.join(tmpdir(), "vba-test-"));
+  server = await boot(PORT, dataDir);
 });
 
 after(async () => {
-  // Wait for the server to let go of the database before removing it (Windows locks open files).
-  if (server && server.exitCode === null) await new Promise((r) => (server.once("exit", r), server.kill()));
-  rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await stop(server);
+  removeDir(dataDir);
 });
 
 async function signIn() {
@@ -259,6 +271,16 @@ describe("content, media and housekeeping", () => {
     assert.equal((await call("POST", "/api/admin/sections/letter/media", { src: up.url, width: 1, height: 1, alt: "Letter" })).status, 200);
     site = await (await fetch(`${BASE}/api/site`)).json();
     assert.equal(site.slots.letter.src, up.url);
+
+    // So is the certificate, and saving the text keeps both pictures.
+    assert.equal(site.slots.certificate, null);
+    const scan = await (await fetch(`${BASE}/api/admin/upload`, { method: "PUT", headers: { "Content-Type": "image/png", Cookie: cookie }, body: png })).json();
+    assert.equal((await call("POST", "/api/admin/sections/certificate/media", { src: scan.url, width: 1, height: 1 })).status, 200);
+    assert.equal((await call("PUT", "/api/admin/content/experience", { ...exp, certificateCaption: "Awarded 2026" })).status, 200);
+    site = await (await fetch(`${BASE}/api/site`)).json();
+    assert.equal(site.slots.certificate.src, scan.url);
+    assert.equal(site.slots.letter.src, up.url);
+    assert.equal(site.content.experience.certificateCaption, "Awarded 2026");
   });
 
   test("questions and answers are editable, validated, and reach the page and its search data", async () => {
@@ -416,6 +438,45 @@ describe("content, media and housekeeping", () => {
     assert.ok(names.includes("visuals-by-addy-backup/visuals.db"));
   });
 });
+
+describe("earlier gym work", () => {
+  test("is added once to the site that has this gym's projects, and never comes back after a delete", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "vba-gym-"));
+    const port = PORT + 100;
+    const gym = async () => (await (await fetch(`http://127.0.0.1:${port}/api/site`)).json()).projects.filter((p) => p.collab);
+    const inDb = (sql) => {
+      const db = new DatabaseSync(path.join(dir, "visuals.db"));
+      db.exec(sql);
+      db.close();
+    };
+    let child;
+    try {
+      child = await boot(port, dir);
+      const fresh = (await gym()).length;
+      await stop(child);
+      inDb("INSERT INTO projects (slug, category, title, client, collab) VALUES ('real-gym-video', 'videography', 'Real gym video', 'Freedom Fitness Janakpurdham', 1)");
+
+      child = await boot(port, dir);
+      const added = await gym();
+      assert.equal(added.length, fresh + 1 + 9);
+      for (const p of added.filter((x) => x.cover?.src.startsWith("/freedom-fitness/"))) {
+        for (const url of [p.cover.src, p.cover.thumb]) assert.match((await fetch(`http://127.0.0.1:${port}${url}`)).headers.get("content-type"), /image\/webp/);
+      }
+      const { slots } = await (await fetch(`http://127.0.0.1:${port}/api/site`)).json();
+      assert.equal(slots.experience.src, "/freedom-fitness/logo.webp");
+      assert.equal(slots.hero.src, "/profile.webp");
+      await stop(child);
+      inDb("DELETE FROM projects WHERE slug = 'gym-birthday-post'");
+
+      child = await boot(port, dir);
+      assert.equal((await gym()).length, added.length - 1);
+    } finally {
+      await stop(child);
+      removeDir(dir);
+    }
+  });
+});
+
 /* Last: it deliberately trips this IP's sign-in limit. */
 describe("sign-in limits", () => {
   test("wrong passwords fail; spoofed X-Forwarded-For doesn't reset the limit", async () => {

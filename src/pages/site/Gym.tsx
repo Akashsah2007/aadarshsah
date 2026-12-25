@@ -10,11 +10,11 @@ import { Accent } from "@/components/site/Accent";
 import { Slate } from "@/components/site/Slate";
 import { ProjectRow } from "@/components/work/ProjectRow";
 
-/* The gym collaboration's own page: who, what I did, the work itself and the letter. None of it appears in the main portfolio. */
+/* The gym collaboration's own page: who, what I did, the work itself, the certificate and the letter. None of it appears in the main portfolio. */
 export default function GymPage() {
   const { content, slots, projects: all } = useSite();
   const { experience: gym, copy, profile } = content;
-  const { experience: logo, letter } = slots;
+  const { experience: logo, letter, certificate } = slots;
   const name = gymName(gym);
   usePageMeta(name, gymDescription(gym, profile.name));
 
@@ -26,7 +26,10 @@ export default function GymPage() {
     months && { label: "Duration", value: months },
     projects.length > 0 && { label: "On this page", value: `${projects.length} project${projects.length === 1 ? "" : "s"}` },
   ].filter(Boolean) as { label: string; value: string }[];
-  const letterRatio = letter ? (ratioOf(letter.width, letter.height) ?? 0.75) : 0.75;
+  const proofs = [
+    certificate && { title: "Certificate", media: certificate, caption: gym.certificateCaption },
+    letter && { title: "Letter", media: letter, caption: gym.letterCaption },
+  ].filter((p) => !!p);
 
   return (
     <article className="gym-page">
@@ -80,7 +83,6 @@ export default function GymPage() {
             </aside>
           )}
         </div>
-        <div className="perfs perfs--bottom" aria-hidden="true" />
       </header>
 
       {gym.responsibilities.length > 0 && (
@@ -137,29 +139,25 @@ export default function GymPage() {
         </div>
       </section>
 
-      {letter && (
-        <section className="section gym-letter" aria-labelledby="gym-letter-title">
-          <div className="container gym-letter-grid">
-            <div data-reveal>
-              <h2 id="gym-letter-title" className="h-section">
-                Proof of <span className="text-teal">work</span>
-              </h2>
-              {gym.letterCaption && <p className="body-muted">{gym.letterCaption}</p>}
-              <a href={letter.src} target="_blank" rel="noopener noreferrer" className="link-arrow">
-                Open it full size <ArrowRight aria-hidden="true" />
-              </a>
+      {proofs.length > 0 && (
+        <section className="section gym-proof" aria-labelledby="gym-proof-title">
+          <div className="container">
+            <h2 id="gym-proof-title" className="h-section" data-reveal>
+              Proof of <span className="text-teal">work</span>
+            </h2>
+            <div className="gym-proof-list">
+              {proofs.map((p) => (
+                <figure key={p.title} style={{ "--r": ratioOf(p.media.width, p.media.height) ?? 0.75 } as React.CSSProperties} data-reveal>
+                  <a href={p.media.src} target="_blank" rel="noopener noreferrer" className="gym-proof-sheet cropmarks" aria-label={`${p.title}: open it full size`}>
+                    <img src={p.media.thumb || p.media.src} alt={p.media.alt} loading="lazy" decoding="async" />
+                  </a>
+                  <figcaption>
+                    <strong>{p.title}</strong>
+                    {p.caption && <span>{p.caption}</span>}
+                  </figcaption>
+                </figure>
+              ))}
             </div>
-            <a
-              href={letter.src}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="gym-letter-sheet cropmarks"
-              style={{ "--r": letterRatio } as React.CSSProperties}
-              aria-label="Open the letter full size"
-              data-reveal
-            >
-              <img src={letter.thumb || letter.src} alt={letter.alt} loading="lazy" decoding="async" />
-            </a>
           </div>
         </section>
       )}

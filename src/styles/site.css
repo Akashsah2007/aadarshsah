@@ -1423,7 +1423,7 @@ a:hover .thumb::after {
 }
 .exp-logo {
   position: relative;
-  aspect-ratio: 1;
+  aspect-ratio: var(--r, 1);
   overflow: hidden;
   padding: 0;
   background: var(--abyss);

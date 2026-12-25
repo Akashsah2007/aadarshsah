@@ -3,7 +3,7 @@ import { Hero } from "@/components/sections/Hero";
 import { Showreel } from "@/components/sections/Showreel";
 import { Expertise } from "@/components/sections/Expertise";
 import { SelectedWork } from "@/components/sections/SelectedWork";
-import { GymTeaser } from "@/components/sections/GymTeaser";
+import { Experience } from "@/components/sections/Experience";
 import { About } from "@/components/sections/About";
 import { Tools } from "@/components/sections/Tools";
 import { Faq } from "@/components/sections/Faq";
@@ -22,7 +22,14 @@ export default function HomePage() {
       <Showreel showreel={showreel} media={slots.showreel} projects={work} />
       <Expertise services={services} copy={copy} media={slots.disciplines} />
       <SelectedWork projects={work} copy={copy} />
-      <GymTeaser experience={experience} projects={projects.filter((p) => p.collab)} copy={copy} logo={slots.experience} />
+      <Experience
+        experience={experience}
+        projects={projects.filter((p) => p.collab)}
+        copy={copy}
+        media={slots.experience}
+        letter={slots.letter}
+        certificate={slots.certificate}
+      />
       <About about={about} portrait={slots.about} socials={contact.socials} copy={copy} />
       <Tools tools={content.tools} copy={copy} />
       <Faq faq={faq} askHref="/#contact" />

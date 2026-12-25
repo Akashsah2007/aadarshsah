@@ -63,6 +63,9 @@ export interface Experience {
   letterId: number | null;
   /** One line under the letter, e.g. who wrote it. */
   letterCaption: string;
+  /** A certificate from the collaboration, shown beside the letter. */
+  certificateId: number | null;
+  certificateCaption: string;
   /** What the menu calls the gym page. */
   navLabel: string;
   /** Heading above the gym projects on the gym page. */
@@ -193,5 +196,5 @@ export interface SiteContent {
 export type ContentKey = keyof SiteContent;
 
 /* Places on the site that can hold an uploaded image / video or a video link. */
-export const SECTION_MEDIA_TARGETS = ["profile", "about", "experience", "letter", "contact", "showreel"] as const;
+export const SECTION_MEDIA_TARGETS = ["profile", "about", "experience", "letter", "certificate", "contact", "showreel"] as const;
 export type SectionMediaTarget = (typeof SECTION_MEDIA_TARGETS)[number] | `discipline:${CategorySlug}`;
