@@ -106,7 +106,7 @@ function EnquiryView({ e }: { e: Enquiry }) {
       <header className="a-head">
         <div>
           <Link href="/admin/enquiries" className="a-back">
-            <ArrowLeft /> Enquiries
+            <ArrowLeft /> Messages
           </Link>
           <h1>{e.name}</h1>
           <p className="a-muted">

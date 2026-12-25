@@ -1,0 +1,448 @@
+/* Admin → Edit site → Edit on the page. Fills the window; the rest of the admin is untouched. */
+.v-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 380px;
+  background: var(--paper-lo);
+}
+
+/* ---------- Top bar ---------- */
+.v-top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--paper-hi);
+  border-bottom: 1px solid var(--line);
+}
+.v-page select {
+  width: 200px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--paper-hi);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.v-switch {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--paper-lo);
+}
+.v-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 40px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.v-switch button:hover {
+  color: var(--ink);
+}
+.v-switch button[aria-pressed="true"] {
+  background: var(--paper-hi);
+  color: var(--teal);
+  box-shadow: 0 1px 3px rgb(1 63 60 / 0.18);
+}
+.v-switch svg {
+  width: 17px;
+  height: 17px;
+}
+.v-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.v-end .a-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.v-end .a-btn:disabled {
+  cursor: default;
+}
+.v-status {
+  padding: 0 8px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.v-panel-toggle {
+  display: none;
+}
+
+/* ---------- The page ---------- */
+.v-stage {
+  min-width: 0;
+  min-height: 0;
+  padding: 16px;
+}
+.v-room {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.v-canvas {
+  height: 100%;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 24px 50px -34px rgb(1 63 60 / 0.55);
+}
+.v-stage[data-device="phone"] .v-canvas {
+  border-radius: 22px;
+}
+.v-canvas iframe {
+  display: block;
+  max-width: none;
+  border: 0;
+  transform-origin: 0 0;
+}
+.v-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* ---------- Side panel ---------- */
+.v-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--paper-hi);
+  border-left: 1px solid var(--line);
+}
+.v-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.v-panel-head h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+.v-panel-body {
+  flex: 1;
+  min-height: 0;
+  padding: 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.v-start {
+  margin: 0 0 14px;
+}
+.v-adds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.v-adds .a-btn {
+  padding: 0 10px;
+}
+.v-title {
+  margin: 26px 0 8px;
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+.v-parts {
+  display: grid;
+  margin: 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+.v-parts button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.v-parts button:hover {
+  background: var(--teal-wash);
+}
+.v-parts strong,
+.v-parts small {
+  display: block;
+}
+.v-parts small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.v-parts svg {
+  width: 17px;
+  height: 17px;
+  color: var(--muted);
+}
+.v-panel [data-at] {
+  border-radius: 8px;
+  transition: box-shadow 0.25s;
+}
+.v-panel [data-at].is-here {
+  box-shadow:
+    0 0 0 6px var(--paper-hi),
+    0 0 0 8px var(--brass);
+}
+.v-list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+.v-list legend {
+  margin-bottom: 10px;
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+.v-list > .a-btn {
+  justify-self: start;
+}
+.v-list .a-hint {
+  margin: 0;
+}
+.v-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: 12px 6px 12px 12px;
+  background: var(--paper);
+  border-radius: 8px;
+}
+.v-row-fields {
+  display: grid;
+  gap: 10px;
+}
+.v-row-tools {
+  display: grid;
+  align-content: start;
+}
+.v-row-tools .a-icon-btn {
+  width: 32px;
+  height: 30px;
+}
+.v-row-tools .a-icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.v-socials {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.v-slot {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.v-slot h3 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+.v-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.v-slot > .a-hint {
+  margin: 0;
+}
+.v-slot > .a-btn {
+  justify-self: start;
+}
+/* The box says enough on its own here. */
+.v-slot .a-drop small {
+  display: none;
+}
+.v-slot-media {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--paper-lo);
+  cursor: pointer;
+}
+/* Shown whole, whatever its shape. */
+.v-slot-media .frame {
+  width: min(100%, calc(220px * var(--r, 1)));
+}
+.v-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.v-colours {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.v-colours input {
+  width: 100%;
+  height: 48px;
+  padding: 4px;
+  cursor: pointer;
+}
+.v-presets {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.v-presets button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.v-presets button:hover,
+.v-presets button[aria-pressed="true"] {
+  background: var(--teal-wash);
+}
+.v-presets span {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.v-presets span + span {
+  margin-right: 6px;
+}
+
+/* ---------- Smaller screens: the panel slides over the page ---------- */
+@media (max-width: 74.99rem) {
+  .v-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v-panel-toggle {
+    display: inline-grid;
+  }
+  .v-panel {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: min(400px, 100%);
+    height: calc(100% - 61px);
+    visibility: hidden;
+    transform: translateX(100%);
+    box-shadow: -30px 0 60px -40px rgb(1 63 60 / 0.6);
+  }
+  [data-panel="open"] .v-panel {
+    visibility: visible;
+    transform: none;
+  }
+}
+@media (max-width: 74.99rem) and (prefers-reduced-motion: no-preference) {
+  .v-panel {
+    transition:
+      transform 0.3s var(--ease-out),
+      visibility 0.3s;
+  }
+}
+@media (max-width: 62rem) {
+  .v-status,
+  .v-back span,
+  .v-switch--words span {
+    display: none;
+  }
+  .v-top {
+    gap: 8px;
+  }
+  .v-page {
+    flex: 0 1 200px;
+    min-width: 0;
+  }
+  .v-page select {
+    width: 100%;
+  }
+  .v-back {
+    padding: 0 11px;
+  }
+}
+@media (max-width: 44.99rem) {
+  .v-top {
+    flex-wrap: wrap;
+    padding: 8px 10px;
+  }
+  .v-page {
+    flex: 1;
+  }
+  .v-switch:not(.v-switch--words) {
+    display: none;
+  }
+  .v-end {
+    width: 100%;
+    margin: 0;
+  }
+  .v-end .v-discard {
+    margin-left: auto;
+  }
+  .v-end .a-btn--primary {
+    margin-left: auto;
+  }
+  .v-discard + .a-btn--primary {
+    margin-left: 0;
+  }
+  .v-stage {
+    padding: 0;
+  }
+  .v-canvas,
+  .v-stage[data-device="phone"] .v-canvas {
+    border-radius: 0;
+  }
+  .v-panel {
+    width: 100%;
+    height: 68%;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 16px 16px 0 0;
+    transform: translateY(100%);
+  }
+}

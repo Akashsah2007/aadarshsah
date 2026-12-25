@@ -1,0 +1,129 @@
+/* Drawn over the page inside the admin's visual editor. Fixed colours, whatever the site's theme. */
+.ve-on [data-edit] {
+  cursor: text;
+}
+.ve-on :is([data-pick], [data-media], [data-project], [data-item]) {
+  cursor: pointer;
+}
+.ve-on :is([data-media], [data-project]) a,
+.ve-on [data-pick] a {
+  cursor: pointer;
+}
+.ve-on [data-project] [data-edit] {
+  cursor: text;
+}
+/* A video player would swallow the click. */
+.ve-on iframe {
+  pointer-events: none;
+}
+[contenteditable="true"] {
+  outline: none;
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
+  caret-color: #f08a3c;
+}
+.ve-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  font-family: var(--font-body);
+}
+.ve-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  border-radius: 6px;
+}
+.ve-box--hover {
+  box-shadow:
+    0 0 0 1.5px #f08a3c,
+    0 0 0 4px rgb(240 138 60 / 0.2);
+}
+.ve-box--on {
+  box-shadow:
+    0 0 0 2px #f08a3c,
+    0 0 0 6px rgb(240 138 60 / 0.22);
+}
+.ve-tag,
+.ve-bar {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  right: 0;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  border-radius: 8px;
+  background: #022422;
+  color: #f6f1e7;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  box-shadow: 0 10px 28px -10px rgb(2 36 34 / 0.7);
+}
+[data-left] > :is(.ve-tag, .ve-bar) {
+  right: auto;
+  left: 0;
+}
+[data-below] > :is(.ve-tag, .ve-bar) {
+  bottom: auto;
+  top: calc(100% + 9px);
+}
+.ve-tag {
+  gap: 7px;
+  padding: 8px 11px;
+}
+.ve-bar {
+  gap: 2px;
+  padding: 4px;
+  pointer-events: auto;
+}
+.ve-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 280px;
+  padding: 0 9px 0 7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ve-layer svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.ve-name svg,
+.ve-tag svg {
+  color: #f7c873;
+}
+.ve-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 32px;
+  height: 32px;
+  justify-content: center;
+  padding: 0 8px;
+  border-radius: 5px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ve-bar button:hover {
+  background: rgb(246 241 231 / 0.14);
+}
+.ve-bar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .ve-bar button {
+    min-width: 42px;
+    height: 42px;
+  }
+}

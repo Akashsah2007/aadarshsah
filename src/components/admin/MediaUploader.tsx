@@ -45,6 +45,7 @@ export function MediaUploader({
   label = "Drop images or videos here",
   maxMb,
   compact = false,
+  added = "added.",
 }: {
   attach: Attach;
   imagesOnly?: boolean;
@@ -52,6 +53,8 @@ export function MediaUploader({
   label?: string;
   maxMb: number;
   compact?: boolean;
+  /** What the confirmation says after the file's name. */
+  added?: string;
 }) {
   const refresh = useRefresh();
   const input = useRef<HTMLInputElement>(null);
@@ -125,7 +128,7 @@ export function MediaUploader({
       });
       if (!res.ok) throw new Error(res.error || "Couldn't save the upload");
       update(id, { status: "done" });
-      toast(`${file.name} added.`);
+      toast(`${file.name} ${added}`);
       refresh();
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") update(id, { status: "cancelled", detail: "Cancelled" });

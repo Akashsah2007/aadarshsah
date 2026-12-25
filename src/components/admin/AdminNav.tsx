@@ -5,10 +5,10 @@ import Link from "@/components/Link";
 import { logout } from "@/admin/actions";
 
 const ITEMS = [
-  { href: "/admin", label: "Dashboard", short: "Home", icon: LayoutDashboard, exact: true },
-  { href: "/admin/projects", label: "Projects", short: "Projects", icon: FolderOpen },
-  { href: "/admin/enquiries", label: "Enquiries", short: "Inbox", icon: Inbox },
-  { href: "/admin/content", label: "Site content", short: "Content", icon: FileText },
+  { href: "/admin", label: "Home", short: "Home", icon: LayoutDashboard, exact: true },
+  { href: "/admin/projects", label: "My work", short: "My work", icon: FolderOpen },
+  { href: "/admin/content", label: "Edit site", short: "Edit site", icon: FileText },
+  { href: "/admin/enquiries", label: "Messages", short: "Messages", icon: Inbox },
   { href: "/admin/settings", label: "Settings", short: "Settings", icon: Settings },
 ];
 

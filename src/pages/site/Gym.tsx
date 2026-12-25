@@ -7,10 +7,11 @@ import { usePageMeta, useSite } from "@/site/SiteData";
 import { SectionMedia } from "@/components/media/SectionMedia";
 import { SocialIcon } from "@/components/graphics/SocialIcon";
 import { Accent } from "@/components/site/Accent";
-import { Slate } from "@/components/site/Slate";
 import { ProjectRow } from "@/components/work/ProjectRow";
+import { ed, itemMark, pick, slotMark } from "@/lib/edit";
+import { T } from "@/components/site/T";
 
-/* The gym collaboration's own page: who, what I did, the work itself, the certificate and the letter. None of it appears in the main portfolio. */
+/* The gym collaboration's own page: who, what I did, the certificate and the letter, then the work itself. None of it appears in the main portfolio. */
 export default function GymPage() {
   const { content, slots, projects: all } = useSite();
   const { experience: gym, copy, profile } = content;
@@ -22,13 +23,13 @@ export default function GymPage() {
   const socials = gym.socials.filter((s) => s.url);
   const months = gymMonths(gym.months);
   const facts = [
-    gym.period.trim() && { label: "Dates", value: gymPeriod(gym) },
-    months && { label: "Duration", value: months },
-    projects.length > 0 && { label: "On this page", value: `${projects.length} project${projects.length === 1 ? "" : "s"}` },
-  ].filter(Boolean) as { label: string; value: string }[];
+    gym.period.trim() && { label: copy.gymDates, key: "gymDates", at: "experience.period", value: gymPeriod(gym) },
+    months && { label: copy.gymDuration, key: "gymDuration", at: "experience.months", value: months },
+    projects.length > 0 && { label: copy.gymProjects, key: "gymProjects", at: "", value: String(projects.length) },
+  ].filter(Boolean) as { label: string; key: string; at: string; value: string }[];
   const proofs = [
-    certificate && { title: "Certificate", media: certificate, caption: gym.certificateCaption },
-    letter && { title: "Letter", media: letter, caption: gym.letterCaption },
+    certificate && { slot: "certificate", title: copy.certificateLabel, media: certificate, caption: gym.certificateCaption },
+    letter && { slot: "letter", title: copy.letterLabel, media: letter, caption: gym.letterCaption },
   ].filter((p) => !!p);
 
   return (
@@ -37,22 +38,21 @@ export default function GymPage() {
         <div className="container gym-hero-grid">
           <div>
             <nav className="crumbs" aria-label="Breadcrumb">
-              <Link href="/">Home</Link>
+              <Link href="/" {...ed("copy.navHome")}>{copy.navHome}</Link>
               <span aria-hidden="true">/</span>
-              <span aria-current="page">{gym.navLabel}</span>
+              <span aria-current="page" {...ed("experience.navLabel")}>{gym.navLabel}</span>
             </nav>
-            <Slate label={copy.experienceLabel} />
-            <h1 className="page-title t-display">{name}</h1>
-            {gym.title && <p className="gym-tagline">{gym.title}</p>}
-            {gym.description && <p className="gym-desc">{gym.description}</p>}
+            <h1 className="page-title t-display" {...ed("experience.organisation")}>{name}</h1>
+            {gym.title && <p className="gym-tagline" {...ed("experience.title")}>{gym.title}</p>}
+            {gym.description && <p className="gym-desc" {...ed("experience.description")}>{gym.description}</p>}
             <div className="gym-actions">
               {projects.length > 0 && (
                 <Link href="/gym#gym-work" className="btn btn--paper">
-                  See the work <ArrowDown aria-hidden="true" />
+                  <T k="copy.gymSeeWork">{copy.gymSeeWork}</T> <ArrowDown aria-hidden="true" />
                 </Link>
               )}
               {socials.length > 0 && (
-                <ul className="social-row">
+                <ul className="social-row" {...pick("experience.socials")}>
                   {socials.map((s) => (
                     <li key={s.platform}>
                       <a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={`${name} on ${SOCIAL_LABELS[s.platform]}`}>
@@ -68,15 +68,15 @@ export default function GymPage() {
           {(logo || facts.length > 0) && (
             <aside className="gym-sheet" aria-label="At a glance">
               {logo && (
-                <div className="gym-sheet-logo">
+                <div className="gym-sheet-logo" {...slotMark("experience")}>
                   <SectionMedia media={logo} mode="ambient" />
                 </div>
               )}
               <dl>
                 {facts.map((f) => (
                   <div key={f.label}>
-                    <dt>{f.label}</dt>
-                    <dd>{f.value}</dd>
+                    <dt {...ed(`copy.${f.key}`)}>{f.label}</dt>
+                    <dd {...(f.at ? pick(f.at) : undefined)}>{f.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -88,17 +88,14 @@ export default function GymPage() {
       {gym.responsibilities.length > 0 && (
         <section className="section gym-services" aria-labelledby="gym-services-title">
           <div className="container">
-            <h2 id="gym-services-title" className="h-section" data-reveal>
-              What I <span className="text-teal">did</span>
+            <h2 id="gym-services-title" className="h-section" data-reveal {...ed("copy.gymServicesTitle")}>
+              <Accent text={copy.gymServicesTitle} />
             </h2>
             <ol className="gym-service-list">
               {gym.responsibilities.map((r, i) => (
-                <li key={r.title} data-reveal style={{ "--d": i % 4 } as React.CSSProperties}>
-                  <span className="t-display" aria-hidden="true">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <h3>{r.title}</h3>
-                  {r.text && <p>{r.text}</p>}
+                <li key={i} data-reveal style={{ "--d": i % 4 } as React.CSSProperties} {...itemMark("experience.responsibilities", i)}>
+                  <h3 {...ed(`experience.responsibilities.${i}.title`)}>{r.title}</h3>
+                  {r.text && <p {...ed(`experience.responsibilities.${i}.text`)}>{r.text}</p>}
                 </li>
               ))}
             </ol>
@@ -110,7 +107,7 @@ export default function GymPage() {
         <section className="section gym-story" aria-label="The story">
           <div className={`container gym-story-grid${gym.story.trim() && gym.highlights.length ? "" : " gym-story-grid--solo"}`}>
             {gym.story.trim() && (
-              <div className="prose" data-reveal>
+              <div className="prose" data-reveal {...ed("experience.story", true)}>
                 {paragraphs(gym.story).map((p, i) => (
                   <p key={i}>{p}</p>
                 ))}
@@ -119,9 +116,9 @@ export default function GymPage() {
             {gym.highlights.length > 0 && (
               <ul className="gym-highlights">
                 {gym.highlights.map((h, i) => (
-                  <li key={h.title} data-reveal style={{ "--d": i % 4 } as React.CSSProperties}>
-                    <h3>{h.title}</h3>
-                    {h.text && <p>{h.text}</p>}
+                  <li key={i} data-reveal style={{ "--d": i % 4 } as React.CSSProperties} {...itemMark("experience.highlights", i)}>
+                    <h3 {...ed(`experience.highlights.${i}.title`)}>{h.title}</h3>
+                    {h.text && <p {...ed(`experience.highlights.${i}.text`)}>{h.text}</p>}
                   </li>
                 ))}
               </ul>
@@ -130,30 +127,21 @@ export default function GymPage() {
         </section>
       )}
 
-      <section className="section gym-work" id="gym-work" aria-labelledby="gym-work-title">
-        <div className="container">
-          <h2 id="gym-work-title" className="h-section" data-reveal>
-            <Accent text={gym.workTitle} />
-          </h2>
-          {projects.length ? projects.map((p, i) => <ProjectRow key={p.id} project={p} index={i} />) : <p className="empty-note">{copy.workEmpty}</p>}
-        </div>
-      </section>
-
       {proofs.length > 0 && (
         <section className="section gym-proof" aria-labelledby="gym-proof-title">
           <div className="container">
-            <h2 id="gym-proof-title" className="h-section" data-reveal>
-              Proof of <span className="text-teal">work</span>
+            <h2 id="gym-proof-title" className="h-section" data-reveal {...ed("copy.gymProofTitle")}>
+              <Accent text={copy.gymProofTitle} />
             </h2>
             <div className="gym-proof-list">
               {proofs.map((p) => (
-                <figure key={p.title} style={{ "--r": ratioOf(p.media.width, p.media.height) ?? 0.75 } as React.CSSProperties} data-reveal>
-                  <a href={p.media.src} target="_blank" rel="noopener noreferrer" className="gym-proof-sheet cropmarks" aria-label={`${p.title}: open it full size`}>
+                <figure key={p.slot} style={{ "--r": ratioOf(p.media.width, p.media.height) ?? 0.75 } as React.CSSProperties} data-reveal {...slotMark(p.slot)}>
+                  <a href={p.media.src} target="_blank" rel="noopener noreferrer" className="gym-proof-sheet" aria-label={`${p.title}: open it full size`}>
                     <img src={p.media.thumb || p.media.src} alt={p.media.alt} loading="lazy" decoding="async" />
                   </a>
                   <figcaption>
-                    <strong>{p.title}</strong>
-                    {p.caption && <span>{p.caption}</span>}
+                    <strong {...ed(`copy.${p.slot}Label`)}>{p.title}</strong>
+                    {p.caption && <span {...ed(`experience.${p.slot}Caption`)}>{p.caption}</span>}
                   </figcaption>
                 </figure>
               ))}
@@ -162,11 +150,20 @@ export default function GymPage() {
         </section>
       )}
 
+      <section className="section gym-work" id="gym-work" aria-labelledby="gym-work-title">
+        <div className="container">
+          <h2 id="gym-work-title" className="h-section" data-reveal {...ed("experience.workTitle")}>
+            <Accent text={gym.workTitle} />
+          </h2>
+          {projects.length ? projects.map((p, i) => <ProjectRow key={p.id} project={p} index={i} />) : <p className="empty-note" {...ed("copy.workEmpty")}>{copy.workEmpty}</p>}
+        </div>
+      </section>
+
       <aside className="cta-band on-teal">
         <div className="container cta-band-inner">
-          <p className="cta-band-title">{copy.projectCta}</p>
+          <p className="cta-band-title" {...ed("copy.projectCta")}>{copy.projectCta}</p>
           <Link href="/contact" className="btn btn--paper">
-            Start an enquiry <ArrowRight aria-hidden="true" />
+            <T k="copy.ctaButton">{copy.ctaButton}</T> <ArrowRight aria-hidden="true" />
           </Link>
         </div>
       </aside>

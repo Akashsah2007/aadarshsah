@@ -6,11 +6,12 @@ import { SocialIcon } from "@/components/graphics/SocialIcon";
 import type { ProjectCardData } from "@/lib/cards";
 import { SOCIAL_LABELS } from "@/lib/content-types";
 import { Accent } from "@/components/site/Accent";
-import { Slate } from "@/components/site/Slate";
 import { ratioOf } from "@/lib/format";
 import { GYM_PATH, gymName, gymPeriod } from "@/lib/gym";
 import Link from "@/components/Link";
 import { ArrowRight } from "lucide-react";
+import { ed, itemMark, pick, slotMark } from "@/lib/edit";
+import { T } from "@/components/site/T";
 
 /* The teal chapter: one long collaboration — who it's with, what it covers, the work itself. */
 export function Experience({
@@ -32,29 +33,27 @@ export function Experience({
   const socials = experience.socials.filter((s) => s.url);
   const name = gymName(experience);
   const facts = [
-    { label: experience.period.trim() ? "Dates" : "Duration", value: gymPeriod(experience).replace(" –", "\u00a0–") },
-    { label: "Projects", value: projects.length ? String(projects.length) : "" },
+    { label: experience.period.trim() ? copy.gymDates : copy.gymDuration, key: experience.period.trim() ? "gymDates" : "gymDuration", value: gymPeriod(experience).replace(" –", "\u00a0–") },
+    { label: copy.gymProjects, key: "gymProjects", value: projects.length ? String(projects.length) : "" },
   ].filter((f) => f.value);
 
   return (
     <section className="experience on-teal" id="experience" aria-labelledby="experience-title">
       <div className="container">
-        <Slate label={copy.experienceLabel} />
-
         {/* Laid out after the owner's sketch: name and services on the left; logo, dates and proof on the right. */}
         <div className="exp-card" data-reveal>
           <header className="exp-head">
-            <h2 id="experience-title" className="exp-org t-display">
+            <h2 id="experience-title" className="exp-org t-display" {...ed("experience.organisation")}>
               {name}
             </h2>
-            {experience.title && <p className="exp-sub">{experience.title}</p>}
-            {experience.description && <p className="exp-desc">{experience.description}</p>}
+            {experience.title && <p className="exp-sub" {...ed("experience.title")}>{experience.title}</p>}
+            {experience.description && <p className="exp-desc" {...ed("experience.description")}>{experience.description}</p>}
           </header>
 
           {(media || facts.length > 0 || socials.length > 0 || letter || certificate) && (
             <aside className="exp-side" aria-label="At a glance">
               {media && (
-                <div className="exp-logo" style={{ "--r": ratioOf(media.width, media.height) ?? 1 } as React.CSSProperties}>
+                <div className="exp-logo" style={{ "--r": ratioOf(media.width, media.height) ?? 1 } as React.CSSProperties} {...slotMark("experience")}>
                   <SectionMedia media={media} mode="ambient" />
                 </div>
               )}
@@ -62,20 +61,20 @@ export function Experience({
                 <dl className="exp-facts">
                   {facts.map((f) => (
                     <div key={f.label}>
-                      <dt>{f.label}</dt>
-                      <dd>{f.value}</dd>
+                      <dt {...ed(`copy.${f.key}`)}>{f.label}</dt>
+                      <dd {...(f.key === "gymProjects" ? undefined : pick(experience.period.trim() ? "experience.period" : "experience.months"))}>{f.value}</dd>
                     </div>
                   ))}
                 </dl>
               )}
               {(certificate || letter) && (
                 <div className="exp-proofs">
-                  {certificate && <ProofSheet title="Certificate" media={certificate} caption={experience.certificateCaption} />}
-                  {letter && <ProofSheet title="Proof of work" media={letter} caption={experience.letterCaption} />}
+                  {certificate && <ProofSheet slot="certificate" title={copy.certificateLabel} media={certificate} caption={experience.certificateCaption} />}
+                  {letter && <ProofSheet slot="letter" title={copy.letterLabel} media={letter} caption={experience.letterCaption} />}
                 </div>
               )}
               {socials.length > 0 && (
-                <ul className="social-row">
+                <ul className="social-row" {...pick("experience.socials")}>
                   {socials.map((s) => (
                     <li key={s.platform}>
                       <a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={`${name} on ${SOCIAL_LABELS[s.platform]}`}>
@@ -90,10 +89,10 @@ export function Experience({
 
           {experience.responsibilities.length > 0 && (
             <ul className="exp-services" aria-label="What I did">
-              {experience.responsibilities.map((r) => (
-                <li key={r.title}>
-                  <h3>{r.title}</h3>
-                  {r.text && <p>{r.text}</p>}
+              {experience.responsibilities.map((r, i) => (
+                <li key={i} {...itemMark("experience.responsibilities", i)}>
+                  <h3 {...ed(`experience.responsibilities.${i}.title`)}>{r.title}</h3>
+                  {r.text && <p {...ed(`experience.responsibilities.${i}.text`)}>{r.text}</p>}
                 </li>
               ))}
             </ul>
@@ -102,11 +101,11 @@ export function Experience({
 
         {projects.length > 0 && (
           <div className="exp-work-head" data-reveal>
-            <h3>
+            <h3 {...ed("experience.workTitle")}>
               <Accent text={experience.workTitle} />
             </h3>
             <Link href={GYM_PATH} className="btn btn--paper">
-              See full work <ArrowRight aria-hidden="true" />
+              <T k="copy.gymFullWork">{copy.gymFullWork}</T> <ArrowRight aria-hidden="true" />
             </Link>
           </div>
         )}
@@ -118,9 +117,9 @@ export function Experience({
 }
 
 /* A scan of a document; tapping it opens it full size. */
-function ProofSheet({ title, media, caption }: { title: string; media: MediaLite; caption: string }) {
+function ProofSheet({ slot, title, media, caption }: { slot: "certificate" | "letter"; title: string; media: MediaLite; caption: string }) {
   return (
-    <figure className="exp-proof">
+    <figure className="exp-proof" {...slotMark(slot)}>
       <a
         href={media.src}
         target="_blank"
@@ -138,8 +137,8 @@ function ProofSheet({ title, media, caption }: { title: string; media: MediaLite
         />
       </a>
       <figcaption>
-        <strong>{title}</strong>
-        {caption && <span>{caption}</span>}
+        <strong {...ed(`copy.${slot}Label`)}>{title}</strong>
+        {caption && <span {...ed(`experience.${slot}Caption`)}>{caption}</span>}
       </figcaption>
     </figure>
   );

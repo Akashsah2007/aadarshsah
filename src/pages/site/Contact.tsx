@@ -22,7 +22,7 @@ export default function ContactPage() {
         headingLevel="h1"
         id="enquiry"
       />
-      <Faq faq={content.faq} askHref="/contact#enquiry" />
+      <Faq faq={content.faq} />
     </div>
   );
 }

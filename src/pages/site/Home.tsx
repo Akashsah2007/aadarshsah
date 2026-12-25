@@ -8,18 +8,18 @@ import { About } from "@/components/sections/About";
 import { Tools } from "@/components/sections/Tools";
 import { Faq } from "@/components/sections/Faq";
 import { ContactSection } from "@/components/contact/ContactSection";
-import { portfolioOnly } from "@/lib/cards";
+import { portfolioOnly, reelsOf } from "@/lib/cards";
 
 export default function HomePage() {
-  const { content, slots, counts, projects } = useSite();
+  const { content, slots, projects } = useSite();
   const { about, experience, contact, services, showreel, faq, copy } = content;
   useDocumentMeta(copy.seoTitle, copy.seoDescription);
   const work = portfolioOnly(projects);
 
   return (
     <>
-      <Hero content={content} portrait={slots.hero} counts={counts} />
-      <Showreel showreel={showreel} media={slots.showreel} projects={work} />
+      <Hero content={content} portrait={slots.hero} />
+      <Showreel showreel={showreel} media={slots.showreel} reels={reelsOf(projects)} />
       <Expertise services={services} copy={copy} media={slots.disciplines} />
       <SelectedWork projects={work} copy={copy} />
       <Experience
@@ -30,9 +30,9 @@ export default function HomePage() {
         letter={slots.letter}
         certificate={slots.certificate}
       />
-      <About about={about} portrait={slots.about} socials={contact.socials} copy={copy} />
+      <About about={about} portrait={slots.about} />
       <Tools tools={content.tools} copy={copy} />
-      <Faq faq={faq} askHref="/#contact" />
+      <Faq faq={faq} />
       <ContactSection contact={contact} copy={copy} media={slots.contact} />
     </>
   );

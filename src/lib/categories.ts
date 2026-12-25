@@ -106,10 +106,18 @@ export function isCategory(slug: string): slug is CategorySlug {
   return CATEGORY_SLUGS.includes(slug as CategorySlug);
 }
 
-/** Short names for tabs and chips. */
-export const SHORT_LABELS: Record<CategorySlug, string> = {
-  videography: "Videography",
-  "video-editing": "Editing",
-  "motion-graphics": "Motion",
-  "graphic-design": "Design",
-};
+/** Where the short names for tabs and chips are in the site's wording. */
+export const SHORT_TEXT = {
+  videography: "workTabVideography",
+  "video-editing": "workTabEditing",
+  "motion-graphics": "workTabMotion",
+  "graphic-design": "workTabDesign",
+} as const satisfies Record<CategorySlug, string>;
+
+/** Labels on a project page that depend on its discipline, e.g. "Editing approach". */
+export type FieldTextKey = `field_${string}`;
+export const fieldText = (category: string, field: string): FieldTextKey => `field_${category}_${field}`;
+
+/** What a discipline is called on the site: the title given to it in the admin. */
+export const disciplineName = (services: { disciplines: { slug: string; title: string }[] }, slug: string): string =>
+  services.disciplines.find((d) => d.slug === slug)?.title || getCategory(slug)?.label || slug;

@@ -5,49 +5,46 @@ import { MissingMedia, type MediaLite } from "@/components/media/Media";
 import { useRetry } from "@/components/media/useRetry";
 import { SectionMedia } from "@/components/media/SectionMedia";
 import { WorkLoop } from "@/components/media/WorkLoop";
-import { Slate } from "@/components/site/Slate";
 import { Accent } from "@/components/site/Accent";
 import type { ProjectCardData } from "@/lib/cards";
-import { formatDuration, ratioOf } from "@/lib/format";
+import { ratioOf } from "@/lib/format";
+import { ed, slotMark } from "@/lib/edit";
 
 /*
  * The screening room right after the hero. The reel plays by itself as a silent
  * loop while it's on screen (sound is one tap away), at its own ratio, with a
- * soft glow of its own colours around it. A moving strip of work slides
- * left to right underneath. Until a reel is uploaded the hero viewfinder rolls
- * stills from the work instead, so this section stays hidden.
+ * soft glow of its own colours around it. A strip of vertical
+ * reels slides left to right underneath. Hidden until a reel is set.
  */
 export function Showreel({
   showreel,
   media,
-  projects,
+  reels,
 }: {
   showreel: ShowreelContent;
   media: MediaLite | null;
-  projects: ProjectCardData[];
+  reels: ProjectCardData[];
 }) {
   if (!media) return null;
-  const duration = formatDuration(media.duration);
-  const withCover = projects.filter((p) => p.cover);
+  const ratio = ratioOf(media.width, media.height) ?? 16 / 9;
   const glow = media.thumb || media.poster || (media.kind === "image" ? media.src : "");
 
   return (
-    <section className="showreel on-teal" id="showreel" aria-labelledby="showreel-title">
+    <section className="showreel on-teal" id="showreel" data-shape={ratio < 1 ? "tall" : undefined} aria-labelledby="showreel-title">
       {glow && <span className="showreel-glow" style={{ backgroundImage: `url("${glow}")` }} aria-hidden="true" />}
       <div className="container">
-        <header className="showreel-head" data-reveal>
-          <Slate label={showreel.label} />
-          <h2 id="showreel-title" className="h-section">
-            <Accent text={showreel.title} />
-          </h2>
-          {duration && <p className="showreel-facts">{duration}</p>}
-        </header>
-        <div className="showreel-stage" data-reveal style={{ "--r": ratioOf(media.width, media.height) ?? 16 / 9 } as React.CSSProperties}>
-          {media.kind === "video" ? <ReelPlayer media={media} /> : <SectionMedia media={media} mode="player" maxHeight="min(70vh, 640px)" />}
+        <div className="showreel-top">
+          <header className="showreel-head" data-reveal>
+            <h2 id="showreel-title" className="h-section" {...ed("showreel.title")}>
+              <Accent text={showreel.title} />
+            </h2>
+            {showreel.caption && <p className="showreel-caption" {...ed("showreel.caption")}>{showreel.caption}</p>}
+          </header>
+          <div className="showreel-stage" data-reveal style={{ "--r": ratio } as React.CSSProperties} {...slotMark("showreel")}>
+            {media.kind === "video" ? <ReelPlayer media={media} /> : <SectionMedia media={media} mode="player" maxHeight="min(70vh, 640px)" />}
+          </div>
         </div>
-        {showreel.caption && <p className="showreel-caption">{showreel.caption}</p>}
-        {/* Slides left to right, underneath the reel. */}
-        {withCover.length > 0 && <WorkLoop reverse projects={withCover} label="More work, moving" className="work-loop" />}
+        <WorkLoop reverse projects={reels} label="Reels, moving" className="work-loop" />
       </div>
     </section>
   );

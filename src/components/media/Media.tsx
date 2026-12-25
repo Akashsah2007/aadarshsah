@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ImageOff, Play } from "lucide-react";
 import type { MediaLite } from "@/lib/types";
-import { formatDuration, ratioOf, stillSrcSet } from "@/lib/format";
+import { embedUrl } from "@/lib/embed";
+import { ratioOf, stillSrcSet } from "@/lib/format";
 import { reducedMotion, useAutoplay } from "./useAutoplay";
 import { useRetry } from "./useRetry";
 
@@ -17,30 +18,6 @@ export function MissingMedia({ compact = false }: { compact?: boolean }) {
       {!compact && <small>Media unavailable</small>}
     </span>
   );
-}
-
-/* YouTube/Vimeo player address. Started by scrolling into view it's muted and loops (browsers block sound without a tap). */
-function embedUrl(src: string, auto: boolean): string {
-  let u: URL;
-  try {
-    u = new URL(src);
-  } catch {
-    return src;
-  }
-  u.searchParams.set("autoplay", "1");
-  if (/youtube/.test(u.hostname)) {
-    u.searchParams.set("rel", "0");
-    u.searchParams.set("playsinline", "1");
-    if (auto) {
-      u.searchParams.set("mute", "1");
-      u.searchParams.set("loop", "1");
-      u.searchParams.set("playlist", u.pathname.split("/").pop() ?? "");
-    }
-  } else if (/vimeo/.test(u.hostname) && auto) {
-    u.searchParams.set("muted", "1");
-    u.searchParams.set("loop", "1");
-  }
-  return u.toString();
 }
 
 /** Ratio from stored metadata, or detected from the file's natural size once it loads. */
@@ -154,16 +131,6 @@ export function MediaThumb({
         </span>
       )}
     </div>
-  );
-}
-
-export function MediaBadges({ media }: { media: MediaLite }) {
-  const dur = formatDuration(media.duration);
-  if (!dur) return null;
-  return (
-    <span className="media-badges">
-      <span>{dur}</span>
-    </span>
   );
 }
 

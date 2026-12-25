@@ -349,15 +349,6 @@
 }
 
 /* ---------- Home button + social handles ---------- */
-
-.main-nav .nav-home {
-  gap: 6px;
-}
-.main-nav .nav-home svg {
-  width: 15px;
-  height: 15px;
-  margin-top: -1px;
-}
 .social-row .social-handle {
   width: auto;
   height: 42px;
@@ -369,17 +360,6 @@
   font-size: 0.82rem;
   font-weight: 600;
   overflow-wrap: anywhere;
-}
-.social-chip > span:last-child {
-  display: grid;
-  line-height: 1.15;
-}
-.social-chip small {
-  font-size: 0.64rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 
 /* ---------- Frames everywhere: softer corners, a light that follows the pointer's hover ---------- */

@@ -76,6 +76,7 @@ export function useSubmit<S extends { ok?: boolean; message?: string }>(
       // Take the editor straight to the first field that needs fixing.
       requestAnimationFrame(() => {
         const bad = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], .has-error input, .has-error textarea, .has-error select');
+        bad?.closest("details")?.setAttribute("open", "");
         bad?.focus();
         bad?.scrollIntoView({ block: "center", behavior: "smooth" });
       });
@@ -119,6 +120,15 @@ export async function saveProject(_prev: ProjectFormState, fd: FormData): Promis
       : await api<FormResult>("/api/admin/projects", { body: formObject(fd) });
   } catch (err) {
     return problem(err);
+  }
+}
+
+/** Puts a YouTube / Vimeo video on the site in one step. */
+export async function addVideo(video: { url: string; title: string; category: string; gym: boolean }): Promise<{ ok?: boolean; id?: number; href?: string; error?: string }> {
+  try {
+    return await api<{ ok: boolean; id: number; href: string }>("/api/admin/videos", { body: video });
+  } catch (err) {
+    return { error: problem(err).message };
   }
 }
 
@@ -239,9 +249,19 @@ export const clearSectionMedia = (fd: FormData) =>
 /* ---------- Content ---------- */
 
 export async function saveContentAction(_prev: ContentState, fd: FormData): Promise<ContentState> {
-  const { section, ...fields } = formObject(fd);
+  const { section, ...all } = formObject(fd);
+  // A section's page also holds the site's wording for it, in fields named "copy.…" (see CopyFields).
+  const fields: Record<string, string> = {};
+  const copy: Record<string, string> = {};
+  for (const [name, value] of Object.entries(all)) {
+    if (name.startsWith("copy.")) copy[name.slice(5)] = value;
+    else fields[name] = value;
+  }
+  const save = (key: string, body: Record<string, string>) =>
+    api<ContentState>(`/api/admin/content/${encodeURIComponent(key)}`, { method: "PUT", body });
   try {
-    return await api<ContentState>(`/api/admin/content/${encodeURIComponent(section)}`, { method: "PUT", body: fields });
+    const result = section === "copy" ? null : await save(section, fields);
+    return Object.keys(copy).length || !result ? await save("copy", copy) : result;
   } catch (err) {
     const p = problem(err);
     return { message: p.message, errors: p.errors } as ContentState;

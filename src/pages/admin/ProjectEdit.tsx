@@ -29,11 +29,11 @@ export default function ProjectEdit() {
       <header className="a-head">
         <div>
           <Link href="/admin/projects" className="a-back">
-            <ArrowLeft /> Projects
+            <ArrowLeft /> My work
           </Link>
           <h1>{project.title}</h1>
           <p className="a-muted">
-            {c.label} · <span className={`a-badge ${project.published ? "a-badge--ok" : ""}`}>{project.published ? "Published" : "Draft"}</span>
+            {c.label} · <span className={`a-badge ${project.published ? "a-badge--ok" : ""}`}>{project.published ? "On the site" : "Hidden"}</span>
             {project.isSample && " · Sample content"}
           </p>
         </div>

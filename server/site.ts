@@ -1,8 +1,9 @@
-import { CATEGORIES, getCategory, isCategory } from "@/lib/categories";
+import { CATEGORIES, disciplineName, fieldText, getCategory, isCategory } from "@/lib/categories";
 import { liteOf, portfolioOnly, projectHref, toCard } from "@/lib/cards";
 import { paragraphs } from "@/lib/format";
 import { GYM_PATH, gymDescription, gymName, gymPeriod } from "@/lib/gym";
 import { categoryDescription, contactDescription, pageTitle, projectDescription, SITE_NAME as SITE, workDescription } from "@/lib/seo";
+import type { Services } from "@/lib/content-types";
 import type { ProjectPayload, SitePayload } from "@/lib/payloads";
 import type { Media, MediaLite, Project, ProjectWithMedia } from "@/lib/types";
 import { getContent } from "./content";
@@ -46,7 +47,7 @@ export async function buildSitePayload(): Promise<SitePayload> {
       showreel: reel,
       disciplines: Object.fromEntries(disciplines),
     },
-    projects: projects.map(toCard),
+    projects: projects.map((p) => ({ ...toCard(p), categoryLabel: disciplineName(services, p.category) })),
   };
 }
 
@@ -93,15 +94,20 @@ const projectList = (ps: Project[]) =>
     ? `<ul>${ps.map((p) => `<li><a href="${projectHref(p)}">${esc(p.title)}</a>${p.summary ? ` — ${esc(p.summary)}` : ""}</li>`).join("")}</ul>`
     : "";
 
-function shell(inner: string, gymLabel: string): string {
-  const links: [string, string][] = [["/", "Home"], ["/work", "Work"], ...CATEGORIES.map((c): [string, string] => [`/work/${c.slug}`, c.label]), [GYM_PATH, gymLabel], ["/contact", "Contact"]];
+function shell(inner: string, gymLabel: string, services: Services): string {
+  const links: [string, string][] = [["/", "Home"], ["/work", "Work"], ...CATEGORIES.map((c): [string, string] => [`/work/${c.slug}`, disciplineName(services, c.slug)]), [GYM_PATH, gymLabel], ["/contact", "Contact"]];
   return `<div class="seo-fallback"><header><a href="/">${SITE}</a><nav>${links.map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join(" · ")}</nav></header><main>${inner}</main></div>`;
 }
 
 /* Title, description, structured data and crawler content for the first HTML response. */
 export async function metaFor(pathname: string, origin: string): Promise<PageMeta> {
   const { copy, profile, about, contact, services, experience, faq } = await getContent();
-  const wrap = (inner: string) => shell(inner, experience.navLabel);
+  const wrap = (inner: string) => shell(inner, experience.navLabel, services);
+  /** A discipline under the name it's given in the admin. */
+  const named = (slug: string) => {
+    const found = getCategory(slug);
+    return found && { ...found, label: disciplineName(services, slug) };
+  };
   const title = (page: string) => pageTitle(page, profile.name);
   const abs = (u: string) => (/^https?:\/\//.test(u) ? u : origin + u);
   const parts = pathname.replace(/\/+$/, "").split("/").filter(Boolean);
@@ -124,7 +130,7 @@ export async function metaFor(pathname: string, origin: string): Promise<PageMet
     mainEntityOfPage: `${origin}/`,
     jobTitle: "Videographer, Video Editor, Motion Graphics Artist & Graphic Designer",
     description: profile.intro,
-    knowsAbout: CATEGORIES.map((c) => c.label),
+    knowsAbout: CATEGORIES.map((c) => disciplineName(services, c.slug)),
     ...(portrait && { image: abs(portrait) }),
     ...(socials.length && { sameAs: socials }),
     ...(contact.email && { email: `mailto:${contact.email}` }),
@@ -190,7 +196,7 @@ export async function metaFor(pathname: string, origin: string): Promise<PageMet
           : [])
       ),
       body: wrap(
-        `<h1>${esc(profile.greeting)} ${esc(profile.name)}</h1><p>${esc(profile.intro)}</p><p>${esc(profile.tagline)}</p>${html(profile.description)}` +
+        `<h1>${esc(profile.greeting)} ${esc(profile.name)}</h1><p>${esc(profile.intro)}</p><p>${esc(profile.tagline)}</p>` +
           `<h2>Selected work</h2>${projectList(projects)}<h2>${esc(gymName(experience))}</h2>${html(experience.description)}<p><a href="${GYM_PATH}">See the gym work</a></p>` +
           `<h2>${esc(about.title)}</h2>${html(about.body)}` +
           (faq.items.length ? `<h2>${esc(faq.title.replace(/\*/g, ""))}</h2>${faq.items.map((f) => `<h3>${esc(f.q)}</h3>${html(f.a)}`).join("")}` : "") +
@@ -244,7 +250,7 @@ export async function metaFor(pathname: string, origin: string): Promise<PageMet
     };
   }
 
-  const c = getCategory(parts[1]);
+  const c = named(parts[1]);
   if (!c || parts.length > 3) return notFound;
 
   if (parts.length === 2) {
@@ -264,13 +270,13 @@ export async function metaFor(pathname: string, origin: string): Promise<PageMet
   if (!isCategory(parts[1])) return notFound;
   const p = await getProjectBySlug(parts[2]);
   if (!p || !p.published) return notFound;
-  const pc = getCategory(p.category)!;
+  const pc = named(p.category)!;
   const path = projectHref(p);
   const cover = still(p.cover);
   const image = cover && !cover.endsWith(".svg") ? cover : undefined;
   const description = projectDescription(p.title, pc.label, profile.name, p.summary);
   const facts = [["Client", p.client], ["Year", p.year], ["Role", p.role], ["Tools", p.software.join(", ")]].filter(([, v]) => v);
-  const story = pc.fields.filter((f) => p.details[f.key]?.trim()).map((f) => `<h2>${esc(f.label)}</h2>${html(p.details[f.key])}`).join("");
+  const story = pc.fields.filter((f) => p.details[f.key]?.trim()).map((f) => `<h2>${esc(copy[fieldText(pc.slug, f.key)])}</h2>${html(p.details[f.key])}`).join("");
   // Each video on the page (with a thumbnail) is described, so it can show in Google's video results.
   const videos = p.media
     .filter((m) => (m.kind === "video" || m.kind === "embed") && m.poster)

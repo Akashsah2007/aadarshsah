@@ -8,9 +8,6 @@ export default function ErrorPage() {
   return (
     <main className="not-found">
       <div className="container not-found-inner">
-        <p className="slate">
-          <b>SC 500</b>Lost signal
-        </p>
         <h1 className="t-display not-found-title">
           Something <span className="text-teal">went wrong.</span>
         </h1>

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { Check, LoaderCircle } from "lucide-react";
 import { saveProject, useSubmit, type ProjectFormState } from "@/admin/actions";
 import { saveStatus } from "@/admin/feedback";
+import { More } from "./More";
 import { CATEGORIES, getCategory, type CategorySlug } from "@/lib/categories";
 
 export interface ProjectFormValues {
@@ -30,7 +31,7 @@ export function ProjectForm({ initial, hasMedia = false }: { initial: ProjectFor
   const { state, onSubmit, pending, dirty, formProps } = useSubmit<ProjectFormState>(
     saveProject,
     {},
-    isNew ? "Project created — now add the final work." : "Saved."
+    isNew ? "Project created — now add the final work." : "Saved.",
   );
   // A brand-new project continues straight to its editor, where media can be added.
   useEffect(() => {
@@ -49,31 +50,80 @@ export function ProjectForm({ initial, hasMedia = false }: { initial: ProjectFor
   const [details, setDetails] = useState<Record<string, string>>(initial.details);
   const def = getCategory(category)!;
   const err = state.errors ?? {};
+  const written = def.fields.filter((f) => details[f.key]?.trim()).length;
 
   return (
     <form onSubmit={onSubmit} className="a-form a-project-form" {...formProps}>
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="sortOrder" value={initial.sortOrder} />
 
-      <fieldset className="a-fieldset">
-        <legend>Basics</legend>
-        <div className="a-row">
-          <label className={`a-field a-field--grow${err.title ? " has-error" : ""}`}>
-            <span>Project title *</span>
-            <input name="title" defaultValue={initial.title} required maxLength={140} aria-invalid={!!err.title} />
-            {err.title && <em>{err.title}</em>}
+      <div className="a-row">
+        <label className={`a-field a-field--grow${err.title ? " has-error" : ""}`}>
+          <span>Project title *</span>
+          <input name="title" defaultValue={initial.title} required maxLength={140} aria-invalid={!!err.title} />
+          {err.title && <em>{err.title}</em>}
+        </label>
+        <label className={`a-field${err.category ? " has-error" : ""}`}>
+          <span>Category *</span>
+          <select name="category" value={category} onChange={(e) => setCategory(e.target.value as CategorySlug)}>
+            {CATEGORIES.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label className="a-field">
+        <span>Short summary</span>
+        <textarea
+          name="summary"
+          defaultValue={initial.summary}
+          rows={2}
+          maxLength={400}
+          placeholder="One or two sentences shown on cards and at the top of the project page."
+        />
+      </label>
+      <div className="a-checks">
+        {isNew ? (
+          <p className="a-hint a-hint--box">
+            New projects start <strong>hidden</strong>. Once you have added the photo or video, one press puts it on the site.
+          </p>
+        ) : (
+          <label className={`a-check${!hasMedia ? " is-disabled" : ""}${err.published ? " has-error" : ""}`}>
+            <input
+              type="checkbox"
+              name="published"
+              checked={published}
+              onChange={(e) => setPublished(e.target.checked)}
+              disabled={!hasMedia && !published}
+            />
+            <span>
+              <strong>Published</strong>
+              <small>
+                {hasMedia ? "Visible on the website. Drafts are only visible to you." : "Add the final work in Media first — then this can go live."}
+              </small>
+              {err.published && <em>{err.published}</em>}
+            </span>
           </label>
-          <label className={`a-field${err.category ? " has-error" : ""}`}>
-            <span>Category *</span>
-            <select name="category" value={category} onChange={(e) => setCategory(e.target.value as CategorySlug)}>
-              {CATEGORIES.map((c) => (
-                <option key={c.slug} value={c.slug}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        )}
+        <label className="a-check">
+          <input type="checkbox" name="featured" defaultChecked={initial.featured} />
+          <span>
+            <strong>Featured</strong>
+            <small>Leads your work on the home page.</small>
+          </span>
+        </label>
+        <label className="a-check">
+          <input type="checkbox" name="collab" defaultChecked={initial.collab} />
+          <span>
+            <strong>Gym work</strong>
+            <small>Shown on the gym page only, not in the main portfolio.</small>
+          </span>
+        </label>
+      </div>
+
+      <More title="More details" note="Type, year, client, role, tools and a link">
         <div className="a-row">
           <label className="a-field a-field--grow">
             <span>{def.typeLabel}</span>
@@ -85,10 +135,6 @@ export function ProjectForm({ initial, hasMedia = false }: { initial: ProjectFor
             {err.year && <em>{err.year}</em>}
           </label>
         </div>
-        <label className="a-field">
-          <span>Short summary</span>
-          <textarea name="summary" defaultValue={initial.summary} rows={2} maxLength={400} placeholder="One or two sentences shown on cards and at the top of the project page." />
-        </label>
         <div className="a-row">
           <label className="a-field a-field--grow">
             <span>Client</span>
@@ -101,7 +147,12 @@ export function ProjectForm({ initial, hasMedia = false }: { initial: ProjectFor
         </div>
         <label className="a-field">
           <span>{def.softwareLabel}</span>
-          <input name="software" defaultValue={initial.software} maxLength={400} placeholder="Comma separated — e.g. DaVinci Resolve, After Effects" />
+          <input
+            name="software"
+            defaultValue={initial.software}
+            maxLength={400}
+            placeholder="Comma separated — e.g. DaVinci Resolve, After Effects"
+          />
         </label>
         <label className={`a-field${err.link ? " has-error" : ""}`}>
           <span>
@@ -110,11 +161,15 @@ export function ProjectForm({ initial, hasMedia = false }: { initial: ProjectFor
           <input name="link" type="url" defaultValue={initial.link} maxLength={300} placeholder="https://" aria-invalid={!!err.link} />
           {err.link && <em>{err.link}</em>}
         </label>
-      </fieldset>
+      </More>
 
-      <fieldset className="a-fieldset">
-        <legend>The story — {def.label.toLowerCase()}</legend>
-        <p className="a-hint">Each answer becomes its own section on the project page. Leave any you don&apos;t need empty. Blank lines start a new paragraph.</p>
+      <More
+        title="The story behind it"
+        note={written ? `${written} of ${def.fields.length} parts written` : "Optional: how you made it, in your own words"}
+      >
+        <p className="a-hint">
+          Each answer becomes its own section on the project page. Leave any you don&apos;t need empty. Blank lines start a new paragraph.
+        </p>
         {def.fields.map((f, i) => (
           <label key={f.key} className="a-field">
             <span>
@@ -131,57 +186,23 @@ export function ProjectForm({ initial, hasMedia = false }: { initial: ProjectFor
             />
           </label>
         ))}
-      </fieldset>
+      </More>
 
-      <fieldset className="a-fieldset">
-        <legend>Visibility</legend>
-        <div className="a-checks">
-          {isNew ? (
-            <p className="a-hint a-hint--box">
-              New projects start as a <strong>draft</strong>. Once the final work is uploaded you can publish it in one click.
-            </p>
-          ) : (
-            <label className={`a-check${!hasMedia ? " is-disabled" : ""}${err.published ? " has-error" : ""}`}>
-              <input
-                type="checkbox"
-                name="published"
-                checked={published}
-                onChange={(e) => setPublished(e.target.checked)}
-                disabled={!hasMedia && !published}
-              />
-              <span>
-                <strong>Published</strong>
-                <small>
-                  {hasMedia
-                    ? "Visible on the website. Drafts are only visible to you."
-                    : "Add the final work in Media first — then this can go live."}
-                </small>
-                {err.published && <em>{err.published}</em>}
-              </span>
-            </label>
-          )}
-          <label className="a-check">
-            <input type="checkbox" name="featured" defaultChecked={initial.featured} />
-            <span>
-              <strong>Featured</strong>
-              <small>Can lead the Selected Work section on the home page.</small>
-            </span>
-          </label>
-          <label className="a-check">
-            <input type="checkbox" name="collab" defaultChecked={initial.collab} />
-            <span>
-              <strong>Gym work</strong>
-              <small>Shown on the gym page only, not in the main portfolio.</small>
-            </span>
-          </label>
-        </div>
+      <More title="Web address" note="Made from the title; change it only if you need to">
         <label className="a-field">
           <span>
             Web address <small>— /work/{category}/…</small>
           </span>
-          <input name="slug" defaultValue={initial.slug} maxLength={80} placeholder="made from the title" pattern="[a-z0-9\-]*" title="Lower-case letters, numbers and dashes" />
+          <input
+            name="slug"
+            defaultValue={initial.slug}
+            maxLength={80}
+            placeholder="made from the title"
+            pattern="[a-z0-9\-]*"
+            title="Lower-case letters, numbers and dashes"
+          />
         </label>
-      </fieldset>
+      </More>
 
       <div className={`a-savebar${dirty ? " is-dirty" : ""}`}>
         <span className="a-savebar-status" aria-live="polite">

@@ -1,5 +1,6 @@
-import { ArrowRight, Check, Circle, Plus } from "lucide-react";
+import { ArrowRight, Circle, FolderOpen, ImagePlus, Inbox, PenLine } from "lucide-react";
 import Link from "@/components/Link";
+import { AddVideo } from "@/components/admin/AddVideo";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { removeSamplesWithUndo } from "@/admin/actions";
 import { serviceLabel } from "@/lib/enquiry-schema";
@@ -54,24 +55,20 @@ function StorageMeter() {
 }
 
 export default function Dashboard() {
-  useAdminTitle("Dashboard");
+  useAdminTitle("Home");
   const { data, error, reload } = useApi<DashboardPayload>("/api/admin/dashboard");
   if (error) return <AdminError message={error.message} />;
   if (!data) return <AdminLoading />;
 
-  const remaining = data.checklist.filter((c) => !c.done).length;
+  const todo = data.checklist.filter((c) => !c.done);
   const drafts = data.total - data.published;
 
   return (
     <>
       <header className="a-head">
         <div>
-          <p className="a-eyebrow">Dashboard</p>
           <h1>Welcome back, {data.name.split(" ")[0]}.</h1>
         </div>
-        <Link href="/admin/projects/new" className="a-btn a-btn--primary">
-          <Plus /> New project
-        </Link>
       </header>
 
       {data.failedEmails > 0 && (
@@ -81,8 +78,6 @@ export default function Dashboard() {
       )}
 
       <MissingFiles />
-      <StorageMeter />
-
       {data.samples > 0 && (
         <div className="a-banner">
           <div>
@@ -102,32 +97,35 @@ export default function Dashboard() {
         </div>
       )}
 
-      <section className="a-stats">
-        <Link href="/admin/projects" className="a-stat">
-          <span>Published projects</span>
-          <strong>{data.published}</strong>
+      <AddVideo onAdded={reload} />
+
+      <nav className="a-tiles" aria-label="Shortcuts">
+        <Link href="/admin/content">
+          <PenLine /> <strong>Edit the site</strong>
+          <small>Words, photos and colours</small>
+        </Link>
+        <Link href="/admin/projects/new">
+          <ImagePlus /> <strong>Add a photo or design</strong>
+          <small>Upload a file from this device</small>
+        </Link>
+        <Link href="/admin/projects">
+          <FolderOpen /> <strong>My work</strong>
           <small>
-            {drafts} draft{drafts === 1 ? "" : "s"}
+            {data.published} on the site{drafts > 0 && `, ${drafts} hidden`}
           </small>
         </Link>
-        <Link href="/admin/enquiries?status=new" className="a-stat a-stat--accent">
-          <span>New enquiries</span>
-          <strong>{data.counts.new}</strong>
-          <small>{data.counts.all} total</small>
+        <Link href="/admin/enquiries">
+          <Inbox /> <strong>Messages</strong>
+          <small>{data.counts.new ? `${data.counts.new} new` : "Nothing new"}</small>
         </Link>
-        <Link href="/admin/projects" className="a-stat">
-          <span>Gym projects</span>
-          <strong>{data.collab}</strong>
-          <small>shown on the gym page</small>
-        </Link>
-      </section>
+      </nav>
 
       <div className="a-grid-2">
         <section className="a-card">
           <div className="a-card-head">
-            <h2>Recent enquiries</h2>
+            <h2>Latest messages</h2>
             <Link href="/admin/enquiries" className="a-link">
-              All enquiries <ArrowRight />
+              All messages <ArrowRight />
             </Link>
           </div>
           {data.recent.length ? (
@@ -148,25 +146,26 @@ export default function Dashboard() {
               ))}
             </ul>
           ) : (
-            <p className="a-empty">No enquiries yet. They&apos;ll appear here the moment someone submits the form.</p>
+            <p className="a-empty">No messages yet. They appear here as soon as someone fills in your contact form.</p>
           )}
         </section>
 
-        <section className="a-card">
-          <div className="a-card-head">
-            <h2>Setup checklist</h2>
-            <span className="a-muted">{remaining ? `${remaining} to go` : "All done"}</span>
-          </div>
-          <ul className="a-checklist">
-            {data.checklist.map((c) => (
-              <li key={c.label} className={c.done ? "is-done" : undefined}>
-                {c.done ? <Check /> : <Circle />}
-                {c.done ? <span>{c.label}</span> : <Link href={c.href}>{c.label}</Link>}
-              </li>
-            ))}
-          </ul>
-        </section>
+        {todo.length > 0 && (
+          <section className="a-card">
+            <h2 className="a-card-title">Still to do</h2>
+            <ul className="a-checklist">
+              {todo.map((c) => (
+                <li key={c.label}>
+                  <Circle />
+                  <Link href={c.href}>{c.label}</Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
+
+      <StorageMeter />
     </>
   );
 }

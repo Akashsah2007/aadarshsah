@@ -111,6 +111,25 @@ export interface SettingsPayload {
 
 export type AdminProject = Project;
 
+/** Everything the visual editor starts from: the site as visitors get it, and what's in each picture slot. */
+export interface EditorPayload {
+  site: SitePayload;
+  slots: Record<string, Media | null>;
+}
+
+/** What a pasted YouTube / Vimeo link points to. */
+export interface VideoInfo {
+  /** The player's address. */
+  src: string;
+  title: string;
+  poster: string;
+  width: number;
+  height: number;
+  warning: string;
+  /** The project already showing it, if any. */
+  existing: { id: number; title: string } | null;
+}
+
 export interface FormResult {
   ok?: boolean;
   message?: string;

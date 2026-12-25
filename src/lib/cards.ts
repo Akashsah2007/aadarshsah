@@ -62,6 +62,11 @@ export function portfolioOnly<T extends { collab: boolean }>(projects: T[]): T[]
   return projects.filter((p) => !p.collab);
 }
 
+/** Vertical videos only, from the portfolio and the gym: the strip under the showreel. Wide videos and pictures never qualify. */
+export function reelsOf(projects: ProjectCardData[]): ProjectCardData[] {
+  return projects.filter((p) => p.cover && p.cover.kind !== "image" && p.cover.height > p.cover.width);
+}
+
 /** The projects the home page's "All" view shows: the lead piece plus up to seven more. */
 export function homeSelection(projects: ProjectCardData[]): ProjectCardData[] {
   const feature = projects.find((p) => p.featured) ?? projects[0];

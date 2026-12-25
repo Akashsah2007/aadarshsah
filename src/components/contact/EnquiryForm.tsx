@@ -2,7 +2,12 @@ import { cloneElement, useActionState, useEffect, useRef, useState } from "react
 import { ArrowRight, Check, LoaderCircle } from "lucide-react";
 import { api, ApiError, formObject } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
+import { disciplineName } from "@/lib/categories";
+import { fill } from "@/lib/format";
+import { useSite } from "@/site/SiteData";
 import { SERVICE_OPTIONS, type EnquiryField, type EnquiryState } from "@/lib/enquiry-schema";
+import { ed, pick } from "@/lib/edit";
+import { T } from "@/components/site/T";
 
 const initial: EnquiryState = { status: "idle" };
 
@@ -45,6 +50,9 @@ function focusFirstError(form: HTMLFormElement | null, errors: Errors) {
 }
 
 export function EnquiryForm({ defaultService = "", successText }: { defaultService?: string; successText: string }) {
+  const { copy, services } = useSite().content;
+  const serviceName = (value: string) =>
+    value === "multiple" ? copy.formServiceMany : value === "not-sure" ? copy.formServiceUnsure : disciplineName(services, value);
   // A signed timestamp from the server; enquiries sent within seconds of it are treated as bots.
   const { data: tokenData } = useApi<{ token: string }>("/api/form-token");
   const token = tokenData?.token ?? "";
@@ -69,14 +77,14 @@ export function EnquiryForm({ defaultService = "", successText }: { defaultServi
   if (state.status === "success" && state !== dismissed) {
     return (
       <div className="enquiry enquiry--done" role="status" aria-live="polite" style={{ minHeight: Math.min(formHeight, 560) || undefined }}>
-        <div className="clapper" aria-hidden="true" />
         <div className="enquiry-done">
           <span className="enquiry-done-icon">
             <Check />
           </span>
-          <p className="meta">That&apos;s a wrap{state.ref ? ` · ${state.ref}` : ""}</p>
+          <p className="meta">{copy.formDoneLabel}
+            {state.ref ? ` · ${state.ref}` : ""}</p>
           <h3 className="h-project" ref={doneRef} tabIndex={-1}>
-            Thank you{state.name ? `, ${state.name}` : ""}. Your enquiry is in.
+            {fill(copy.formDoneTitle, { name: state.name })}
           </h3>
           <p className="body-muted">{successText}</p>
           <button
@@ -88,7 +96,7 @@ export function EnquiryForm({ defaultService = "", successText }: { defaultServi
               setResetKey((k) => k + 1);
             }}
           >
-            Send another enquiry <ArrowRight />
+            {copy.formAgain} <ArrowRight />
           </button>
         </div>
       </div>
@@ -124,11 +132,9 @@ export function EnquiryForm({ defaultService = "", successText }: { defaultServi
         if (clientErrors[name]) setClientErrors(({ [name]: _gone, ...rest }) => rest);
       }}
     >
-      <div className="clapper" aria-hidden="true" />
       <div className="enquiry-head">
-        <p className="meta">New project · Take 01</p>
         <p className="enquiry-req">
-          <span aria-hidden="true">*</span> Required
+          <span aria-hidden="true">*</span> <T k="copy.formRequired">{copy.formRequired}</T>
         </p>
       </div>
 
@@ -148,22 +154,22 @@ export function EnquiryForm({ defaultService = "", successText }: { defaultServi
       </div>
 
       <div className="form-grid">
-        <Field id="name" label="Full name" required error={err.name}>
+        <Field id="name" label={<T k="copy.formName">{copy.formName}</T>} required error={err.name}>
           <input id="name" name="name" autoComplete="name" required maxLength={100} defaultValue={v("name")} />
         </Field>
-        <Field id="email" label="Email address" required error={err.email}>
+        <Field id="email" label={<T k="copy.formEmail">{copy.formEmail}</T>} required error={err.email}>
           <input id="email" name="email" type="email" autoComplete="email" required maxLength={200} defaultValue={v("email")} />
         </Field>
-        <Field id="phone" label="Phone / WhatsApp" half error={err.phone}>
+        <Field id="phone" label={<T k="copy.formPhone">{copy.formPhone}</T>} half error={err.phone}>
           <input id="phone" name="phone" type="tel" autoComplete="tel" maxLength={40} defaultValue={v("phone")} />
         </Field>
-        <Field id="company" label="Brand / company" half error={err.company}>
+        <Field id="company" label={<T k="copy.formCompany">{copy.formCompany}</T>} half error={err.company}>
           <input id="company" name="company" autoComplete="organization" maxLength={120} defaultValue={v("company")} />
         </Field>
 
         <fieldset className="field field--full service-pick" aria-describedby={err.service ? "service-error" : undefined}>
           <legend>
-            Service required <span aria-hidden="true">*</span>
+            <T k="copy.formService">{copy.formService}</T> <span aria-hidden="true">*</span>
           </legend>
           <div className="chips">
             {SERVICE_OPTIONS.map((o) => (
@@ -175,7 +181,7 @@ export function EnquiryForm({ defaultService = "", successText }: { defaultServi
                   required
                   defaultChecked={v("service", defaultService) === o.value}
                 />
-                <span>{o.label}</span>
+                <span {...ed(o.value === "multiple" ? "copy.formServiceMany" : o.value === "not-sure" ? "copy.formServiceUnsure" : `services.disciplines.${o.value}.title`)}>{serviceName(o.value)}</span>
               </label>
             ))}
           </div>
@@ -186,7 +192,7 @@ export function EnquiryForm({ defaultService = "", successText }: { defaultServi
           )}
         </fieldset>
 
-        <Field id="description" label="Project description" required full error={err.description}>
+        <Field id="description" label={<T k="copy.formDescription">{copy.formDescription}</T>} required full error={err.description}>
           <textarea
             id="description"
             name="description"
@@ -194,8 +200,9 @@ export function EnquiryForm({ defaultService = "", successText }: { defaultServi
             required
             minLength={20}
             maxLength={5000}
-            placeholder="What are we making, who is it for, and where will it be seen?"
+            placeholder={copy.formDescriptionHint}
             defaultValue={v("description")}
+            {...pick("copy.formDescriptionHint")}
           />
         </Field>
       </div>
@@ -203,17 +210,17 @@ export function EnquiryForm({ defaultService = "", successText }: { defaultServi
       {/* Optional details stay folded away so the form reads short. */}
       <details className="enquiry-more" {...(hasExtra ? { open: true } : {})}>
         <summary>
-          <span>Add budget, deadline or a reference</span>
-          <small>optional</small>
+          <span {...ed("copy.formMore")}>{copy.formMore}</span>
+          <small {...ed("copy.formOptional")}>{copy.formOptional}</small>
         </summary>
         <div className="form-grid form-grid--3">
-          <Field id="budget" label="Budget" half error={err.budget}>
-            <input id="budget" name="budget" maxLength={80} placeholder="e.g. NPR 40,000" defaultValue={v("budget")} />
+          <Field id="budget" label={<T k="copy.formBudget">{copy.formBudget}</T>} half error={err.budget}>
+            <input id="budget" name="budget" maxLength={80} placeholder={copy.formBudgetHint} defaultValue={v("budget")} {...pick("copy.formBudgetHint")} />
           </Field>
-          <Field id="deadline" label="Deadline" half error={err.deadline}>
+          <Field id="deadline" label={<T k="copy.formDeadline">{copy.formDeadline}</T>} half error={err.deadline}>
             <input id="deadline" name="deadline" type="date" defaultValue={v("deadline")} />
           </Field>
-          <Field id="reference" label="Reference link" error={err.reference}>
+          <Field id="reference" label={<T k="copy.formReference">{copy.formReference}</T>} error={err.reference}>
             <input id="reference" name="reference" type="url" inputMode="url" maxLength={500} placeholder="https://" defaultValue={v("reference")} />
           </Field>
         </div>
@@ -223,15 +230,15 @@ export function EnquiryForm({ defaultService = "", successText }: { defaultServi
         <button type="submit" className="btn" disabled={pending || !token}>
           {pending ? (
             <>
-              Sending <LoaderCircle className="spin" />
+              {copy.formSending} <LoaderCircle className="spin" />
             </>
           ) : (
             <>
-              Send enquiry <ArrowRight />
+              <T k="copy.formSend">{copy.formSend}</T> <ArrowRight />
             </>
           )}
         </button>
-        <p className="enquiry-privacy">Only used to reply to you.</p>
+        <p className="enquiry-privacy" {...ed("copy.formPrivacy")}>{copy.formPrivacy}</p>
       </div>
     </form>
   );
@@ -248,7 +255,7 @@ function Field({
   children,
 }: {
   id: string;
-  label: string;
+  label: React.ReactNode;
   required?: boolean;
   optional?: boolean;
   full?: boolean;

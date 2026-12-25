@@ -131,7 +131,7 @@ describe("public site", () => {
 
 describe("admin API", () => {
   test("everything behind sign-in answers 401 without a session", async () => {
-    for (const p of ["/api/admin/me", "/api/admin/projects", "/api/admin/enquiries", "/api/admin/backup"]) {
+    for (const p of ["/api/admin/me", "/api/admin/projects", "/api/admin/enquiries", "/api/admin/site", "/api/admin/backup"]) {
       assert.equal((await fetch(`${BASE}${p}`)).status, 401, p);
     }
     const upload = await fetch(`${BASE}/api/admin/upload`, { method: "PUT", headers: { "Content-Type": "image/png" }, body: "x" });
@@ -246,6 +246,49 @@ describe("content, media and housekeeping", () => {
     assert.equal(ok.status, 200);
     const site = await (await fetch(`${BASE}/api/site`)).json();
     assert.equal(site.content.contact.socials.find((s) => s.platform === "instagram").url, "https://instagram.com/addy");
+  });
+
+  test("a pasted video link goes live in one step, once", async () => {
+    // The title is given, so this passes with or without YouTube being reachable.
+    const add = (body) => call("POST", "/api/admin/videos", body);
+    const video = { url: "https://www.youtube.com/shorts/aaaaaaaaaaa", title: "Pasted short", category: "video-editing", gym: false };
+    const { id, href } = await (await add(video)).json();
+    assert.equal((await fetch(BASE + href)).status, 200);
+    const site = await (await fetch(`${BASE}/api/site`)).json();
+    const card = site.projects.find((p) => p.id === id);
+    assert.equal(card.cover.src, "https://www.youtube-nocookie.com/embed/aaaaaaaaaaa");
+    assert.ok(card.cover.height > card.cover.width, "a Short is vertical");
+
+    assert.equal((await add({ ...video, url: "https://youtu.be/aaaaaaaaaaa" })).status, 409, "the same video by another link");
+    assert.equal((await add({ ...video, url: "https://example.com/video" })).status, 400);
+    assert.equal((await add({ ...video, url: "https://youtu.be/bbbbbbbbbbb", category: "nope" })).status, 400);
+    assert.equal((await fetch(`${BASE}/api/admin/video-info?url=${encodeURIComponent(video.url)}`)).status, 401);
+    const info = await (await call("GET", `/api/admin/video-info?url=${encodeURIComponent(video.url)}`)).json();
+    assert.equal(info.existing.id, id);
+    assert.equal((await call("DELETE", `/api/admin/projects/${id}`)).status, 200);
+  });
+
+  test("the visual editor starts from exactly what visitors get", async () => {
+    const live = await (await fetch(`${BASE}/api/site`)).json();
+    const editor = await (await call("GET", "/api/admin/site")).json();
+    assert.deepEqual(editor.site, live);
+    assert.ok("discipline:video-editing" in editor.slots && "profile" in editor.slots);
+    const { href, id } = live.projects[0];
+    const open = await (await call("GET", `/api/admin/site?page=${encodeURIComponent(href)}`)).json();
+    assert.equal(open.site.project.project.id, id);
+    // The editor shows the site in a frame of its own; nobody else may.
+    const csp = (await fetch(`${BASE}/`)).headers.get("content-security-policy");
+    assert.match(csp, /frame-src 'self' /);
+    assert.match(csp, /frame-ancestors 'self'/);
+  });
+
+  test("every word on the site can be changed, and emptied to bring back the original", async () => {
+    const wording = async () => (await (await fetch(`${BASE}/api/site`)).json()).content.copy;
+    const before = await wording();
+    assert.equal((await call("PUT", "/api/admin/content/copy", { navCta: "Work with me", "field_video-editing_pacing": "Rhythm", unknown: "x" })).status, 200);
+    assert.deepEqual(await wording(), { ...before, navCta: "Work with me", "field_video-editing_pacing": "Rhythm" });
+    await call("PUT", "/api/admin/content/copy", { navCta: "", "field_video-editing_pacing": "" });
+    assert.deepEqual(await wording(), before);
   });
 
   test("social handles, the collaboration's accounts and the proof-of-work letter", async () => {
@@ -458,13 +501,18 @@ describe("earlier gym work", () => {
 
       child = await boot(port, dir);
       const added = await gym();
-      assert.equal(added.length, fresh + 1 + 9);
+      assert.equal(added.length, fresh + 1 + 11);
       for (const p of added.filter((x) => x.cover?.src.startsWith("/freedom-fitness/"))) {
         for (const url of [p.cover.src, p.cover.thumb]) assert.match((await fetch(`http://127.0.0.1:${port}${url}`)).headers.get("content-type"), /image\/webp/);
       }
       const { slots } = await (await fetch(`http://127.0.0.1:${port}/api/site`)).json();
       assert.equal(slots.experience.src, "/freedom-fitness/logo.webp");
       assert.equal(slots.hero.src, "/profile.webp");
+      // The showreel is a file of the site itself, and can be started part-way (Safari needs ranges).
+      assert.equal(slots.showreel.src, "/stills/showreel.mp4");
+      assert.equal((await fetch(`http://127.0.0.1:${port}${slots.showreel.src}`, { headers: { Range: "bytes=0-99" } })).status, 206);
+      const all = (await (await fetch(`http://127.0.0.1:${port}/api/site`)).json()).projects;
+      assert.equal(all.find((p) => p.slug === "wedding-reel").collab, false);
       await stop(child);
       inDb("DELETE FROM projects WHERE slug = 'gym-birthday-post'");
 

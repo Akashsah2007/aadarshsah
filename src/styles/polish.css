@@ -130,8 +130,6 @@
   .js .hero-title > span,
   .js .hero-intro,
   .js .hero-tagline,
-  .js .hero-desc,
-  .js .hero-facts,
   .js .hero-cta,
   .js .hero .eyebrow {
     animation: hero-rise 0.9s var(--ease-out) both;
@@ -148,30 +146,8 @@
   .js .hero-tagline {
     animation-delay: 0.3s;
   }
-  .js .hero-desc,
-  .js .hero-facts {
-    animation-delay: 0.36s;
-  }
   .js .hero-cta {
-    animation-delay: 0.42s;
-  }
-  .js .hero-ghost {
-    animation: ghost-in 1.6s var(--ease-out) both;
-  }
-  .js .di-item {
-    animation: hero-rise 0.8s var(--ease-out) both;
-  }
-  .js .di-item:nth-child(1) {
-    animation-delay: 0.45s;
-  }
-  .js .di-item:nth-child(2) {
-    animation-delay: 0.52s;
-  }
-  .js .di-item:nth-child(3) {
-    animation-delay: 0.59s;
-  }
-  .js .di-item:nth-child(4) {
-    animation-delay: 0.66s;
+    animation-delay: 0.36s;
   }
 }
 @keyframes hero-rise {
@@ -208,37 +184,8 @@
     width: min(58vw, 240px);
     margin-inline: auto;
   }
-  .hero-desc,
-  .hero-facts {
-    display: none;
-  }
-  .hero-ghost {
-    font-size: 30vw;
-    top: -0.1em;
-  }
   .hero-title {
     margin-top: 10px;
-  }
-
-  /* Disciplines as a tidy 2×2 instead of a clipped carousel. */
-  .discipline-index {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-columns: auto;
-    gap: 10px;
-    overflow: visible;
-    padding-bottom: 6px;
-  }
-  .di-item {
-    gap: 10px;
-    padding: 12px;
-    min-height: 64px;
-  }
-  .di-text strong {
-    font-size: 0.85rem;
-  }
-  .di-arrow {
-    display: none;
   }
 }
 
@@ -286,7 +233,6 @@
 
 /* ---------- Readable small type & finger-sized targets ---------- */
 
-.media-badges span,
 .sheet-meta {
   font-size: 0.72rem;
 }
@@ -563,9 +509,6 @@ html {
 .sheet-meta {
   font-size: 0.72rem;
 }
-.media-badges span {
-  font-size: 0.68rem;
-}
 
 /* Work cards: the frame lifts and picks up an amber edge (nothing inside is cropped or zoomed). */
 .sheet-link .thumb,
@@ -656,11 +599,6 @@ html {
 }
 
 /* Less ornament: the hero's ghost word is quieter on phones. */
-@media (max-width: 44.99rem) {
-  .hero-ghost {
-    opacity: 0.45;
-  }
-}
 
 /* Expertise on phones: four compact rows instead of a swipe carousel. */
 @media (max-width: 44.99rem) {
@@ -692,30 +630,15 @@ html {
 .page-title {
   font-size: clamp(2.8rem, 1.2rem + 5vw, 5.8rem);
 }
-.page-lede {
-  margin-bottom: 20px;
-}
 .chapter {
   padding-block: clamp(36px, 4.5vw, 64px);
 }
 .chapter-head {
   margin-bottom: 28px;
 }
-.chapter-motif {
-  width: 120px;
-  padding: 8px;
-}
-@media (min-width: 45rem) {
-  .chapter-head {
-    grid-template-columns: 120px minmax(0, 1fr);
-  }
-}
 @media (min-width: 68.75rem) {
   .chapter-head {
-    grid-template-columns: 130px minmax(0, 1fr) auto;
-  }
-  .chapter-motif {
-    width: 130px;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 .cat-hero {
@@ -731,33 +654,6 @@ html {
 }
 .project-meta--side {
   margin: 0 0 28px;
-}
-
-/* What happens after you send the form. */
-.contact-steps {
-  list-style: none;
-  margin: 22px 0 26px;
-  padding: 0;
-  display: grid;
-  gap: 12px;
-  counter-reset: none;
-}
-.contact-steps li {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
-  gap: 12px;
-  align-items: baseline;
-  font-size: 0.92rem;
-  color: var(--muted);
-}
-.contact-steps b {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 1.2rem;
-  color: var(--brass-ink);
-}
-.contact-steps strong {
-  color: var(--ink);
 }
 
 /* ==========================================================================
@@ -843,7 +739,6 @@ html {
 @media (max-width: 44.99rem) {
   .field label,
   .sheet-meta,
-  .media-badges span,
   .enquiry-head .meta,
   .enquiry-req,
   .feature-meta {
@@ -953,10 +848,4 @@ html {
 .lightbox svg {
   width: 20px;
   height: 20px;
-}
-
-.footer-reply {
-  margin: 10px 0 0;
-  font-size: 0.85rem;
-  color: var(--on-teal-muted);
 }

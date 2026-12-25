@@ -23,6 +23,7 @@ const ProjectEdit = lazy(() => import("@/pages/admin/ProjectEdit"));
 const EnquiriesAdmin = lazy(() => import("@/pages/admin/Enquiries"));
 const EnquiryDetail = lazy(() => import("@/pages/admin/EnquiryDetail"));
 const ContentAdmin = lazy(() => import("@/pages/admin/Content"));
+const VisualEditor = lazy(() => import("@/pages/admin/VisualEditor"));
 const SettingsAdmin = lazy(() => import("@/pages/admin/Settings"));
 
 function Root() {
@@ -67,6 +68,7 @@ export const router = createBrowserRouter([
           { path: "enquiries", element: admin(<EnquiriesAdmin />) },
           { path: "enquiries/:id", element: admin(<EnquiryDetail />) },
           { path: "content", element: admin(<ContentAdmin />) },
+          { path: "content/visual", element: admin(<VisualEditor />) },
           { path: "settings", element: admin(<SettingsAdmin />) },
         ],
       },

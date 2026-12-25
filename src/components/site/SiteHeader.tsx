@@ -1,14 +1,14 @@
 import Link from "@/components/Link";
 import { useLocation } from "react-router";
 import { useEffect, useState } from "react";
-import { ArrowRight, ChevronDown, House } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { ApertureMark, Wordmark } from "@/components/graphics/Brand";
 import { DisciplineGlyph } from "@/components/graphics/Motifs";
-import { SocialIcon } from "@/components/graphics/SocialIcon";
-import { CATEGORIES } from "@/lib/categories";
+import { CATEGORIES, disciplineName } from "@/lib/categories";
 import { GYM_PATH } from "@/lib/gym";
-import { SOCIAL_LABELS, type Social } from "@/lib/content-types";
-import { handleFromUrl } from "@/lib/format";
+import type { SiteContent } from "@/lib/content-types";
+import { ed } from "@/lib/edit";
+import { T } from "@/components/site/T";
 
 /* Which section of the home page is on screen, so the menu can point at it. */
 function useCurrentSection(pathname: string): string {
@@ -28,27 +28,17 @@ function useCurrentSection(pathname: string): string {
   return current.pathname === pathname ? current.id : "";
 }
 
-export function SiteHeader({
-  socials,
-  email,
-  tagline,
-  gymLabel,
-  hasFaq,
-}: {
-  socials: Social[];
-  email: string;
-  tagline: string;
-  gymLabel: string;
-  hasFaq: boolean;
-}) {
+export function SiteHeader({ content }: { content: SiteContent }) {
+  const { copy, services } = content;
+  const { email } = content.contact;
   const pathname = useLocation().pathname;
   const section = useCurrentSection(pathname);
   const nav = [
-    { href: "/#expertise", label: "Expertise" },
-    { href: GYM_PATH, label: gymLabel },
-    { href: "/#about", label: "About" },
-    ...(hasFaq ? [{ href: "/#faq", label: "FAQ" }] : []),
-    { href: "/contact", label: "Contact" },
+    { href: "/#expertise", label: copy.navExpertise, at: "copy.navExpertise" },
+    { href: GYM_PATH, label: content.experience.navLabel, at: "experience.navLabel" },
+    { href: "/#about", label: copy.navAbout, at: "copy.navAbout" },
+    ...(content.faq.items.length > 0 ? [{ href: "/#faq", label: copy.navFaq, at: "copy.navFaq" }] : []),
+    { href: "/contact", label: copy.navContact, at: "copy.navContact" },
   ];
   const inSection = nav.some((item) => item.href === `/#${section}`);
   const [scrolled, setScrolled] = useState(false);
@@ -97,13 +87,13 @@ export function SiteHeader({
           <nav className="main-nav" aria-label="Main">
             <ul>
               <li>
-                <Link href="/" className={`nav-home${homeActive ? " is-active" : ""}`} aria-current={pathname === "/" ? "page" : undefined}>
-                  <House aria-hidden="true" /> Home
+                <Link href="/" className={homeActive ? "is-active" : undefined} aria-current={pathname === "/" ? "page" : undefined} {...ed("copy.navHome")}>
+                  {copy.navHome}
                 </Link>
               </li>
               <li className="has-menu">
                 <Link href="/work" className={workActive ? "is-active" : undefined} aria-current={workActive ? "page" : undefined}>
-                  Work <ChevronDown aria-hidden="true" />
+                  <T k="copy.navWork">{copy.navWork}</T> <ChevronDown aria-hidden="true" />
                 </Link>
                 <div className="nav-menu">
                   <ul>
@@ -111,10 +101,7 @@ export function SiteHeader({
                       <li key={c.slug}>
                         <Link href={`/work/${c.slug}`}>
                           <DisciplineGlyph slug={c.slug} />
-                          <span>
-                            <small>{c.index}</small>
-                            {c.label}
-                          </span>
+                          <span {...ed(`services.disciplines.${c.slug}.title`)}>{disciplineName(services, c.slug)}</span>
                         </Link>
                       </li>
                     ))}
@@ -126,7 +113,7 @@ export function SiteHeader({
                 const active = isPage || item.href === `/#${section}`;
                 return (
                   <li key={item.href}>
-                    <Link href={item.href} className={active ? "is-active" : undefined} aria-current={isPage ? "page" : active ? "location" : undefined}>
+                    <Link href={item.href} className={active ? "is-active" : undefined} aria-current={isPage ? "page" : active ? "location" : undefined} {...ed(item.at)}>
                       {item.label}
                     </Link>
                   </li>
@@ -136,8 +123,8 @@ export function SiteHeader({
           </nav>
 
           <div className="header-actions">
-            <Link href="/contact" className="btn btn--sm header-cta">
-              Start a project
+            <Link href="/contact" className="btn btn--sm header-cta" {...ed("copy.navCta")}>
+              {copy.navCta}
             </Link>
             <button
               type="button"
@@ -150,7 +137,7 @@ export function SiteHeader({
               }}
             >
               <span className="menu-toggle-lines" aria-hidden="true" />
-              <span className="menu-toggle-label">{open ? "Close" : "Menu"}</span>
+              <span className="menu-toggle-label">{open ? copy.menuClose : copy.menuOpen}</span>
             </button>
           </div>
         </div>
@@ -161,26 +148,25 @@ export function SiteHeader({
           <nav aria-label="Mobile">
             <ol className="mobile-nav">
               <li>
-                <Link href="/" onClick={() => setOpen(false)}>
-                  <small>01</small>Home
+                <Link href="/" onClick={() => setOpen(false)} {...ed("copy.navHome")}>
+                  {copy.navHome}
                 </Link>
               </li>
               <li>
-                <Link href="/work">
-                  <small>02</small>Work
+                <Link href="/work" {...ed("copy.navWork")}>
+                  {copy.navWork}
                 </Link>
                 <ul className="mobile-sub">
                   {CATEGORIES.map((c) => (
                     <li key={c.slug}>
-                      <Link href={`/work/${c.slug}`}>{c.label}</Link>
+                      <Link href={`/work/${c.slug}`} {...ed(`services.disciplines.${c.slug}.title`)}>{disciplineName(services, c.slug)}</Link>
                     </li>
                   ))}
                 </ul>
               </li>
-              {nav.map((item, i) => (
+              {nav.map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} onClick={() => setOpen(false)}>
-                    <small>{String(i + 3).padStart(2, "0")}</small>
+                  <Link href={item.href} onClick={() => setOpen(false)} {...ed(item.at)}>
                     {item.label}
                   </Link>
                 </li>
@@ -188,26 +174,13 @@ export function SiteHeader({
             </ol>
           </nav>
           <div className="mobile-menu-foot">
-            <p className="mobile-tagline">{tagline}</p>
             {email && (
-              <a href={`mailto:${email}`} className="mobile-email">
+              <a href={`mailto:${email}`} className="mobile-email" {...ed("contact.email")}>
                 {email}
               </a>
             )}
-            <ul className="social-row">
-              {socials
-                .filter((s) => s.url)
-                .map((s) => (
-                  <li key={s.platform}>
-                    <a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={`${SOCIAL_LABELS[s.platform]} ${handleFromUrl(s.url)}`} className="social-handle">
-                      <SocialIcon platform={s.platform} />
-                      <span>{handleFromUrl(s.url)}</span>
-                    </a>
-                  </li>
-                ))}
-            </ul>
             <Link href="/contact" className="btn btn--paper" onClick={() => setOpen(false)}>
-              Start a project <ArrowRight />
+              <T k="copy.navCta">{copy.navCta}</T> <ArrowRight />
             </Link>
           </div>
         </div>

@@ -42,7 +42,7 @@ export default function SettingsAdmin() {
             </div>
             <div>
               <dt>Sent to</dt>
-              <dd>{data.recipient || "— add your email below or in Site content → Contact"}</dd>
+              <dd>{data.recipient || "— add your email below or in Edit site → Contact"}</dd>
             </div>
           </dl>
           {provider && <TestEmailForm />}

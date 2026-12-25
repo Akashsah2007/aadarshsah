@@ -1,4 +1,5 @@
 import type { CategorySlug } from "./categories";
+import type { SiteCopy } from "./ui-text";
 
 /* Editable site content. Stored as JSON in the `settings` table, one key per section. */
 
@@ -30,7 +31,6 @@ export interface Profile {
   tagline: string;
   greeting: string;
   intro: string;
-  description: string;
   location: string;
   /** The owner's photo at the top of the home page. */
   portraitId: number | null;
@@ -83,9 +83,7 @@ export interface FaqItem {
 
 /** Questions and answers, on the home and contact pages. Hidden while there are no questions. */
 export interface Faq {
-  label: string;
   title: string;
-  lede: string;
   items: FaqItem[];
 }
 
@@ -130,47 +128,14 @@ export interface Tool {
 }
 
 export interface Showreel {
-  label: string;
   title: string;
   caption: string;
   /** The section only appears once a video (upload or YouTube/Vimeo link) is set. */
   mediaId: number | null;
 }
 
-/*
- * Every heading, label and line of interface copy on the public site.
- * In titles, wrap words in *asterisks* to set them in the accent colour.
- */
-export interface SiteCopy {
-  seoTitle: string;
-  seoDescription: string;
-  heroPrimaryCta: string;
-  heroSecondaryCta: string;
-  expertiseLabel: string;
-  expertiseTitle: string;
-  expertiseCta: string;
-  workLabel: string;
-  workTitle: string;
-  workCta: string;
-  workEmpty: string;
-  experienceLabel: string;
-  aboutLabel: string;
-  aboutFollow: string;
-  toolsLabel: string;
-  toolsTitle: string;
-  toolsLede: string;
-  contactLabel: string;
-  contactTitle: string;
-  contactLede: string;
-  contactSuccess: string;
-  /** How quickly enquiries are answered, e.g. "within 24 hours". */
-  contactReply: string;
-  workPageTitle: string;
-  workPageLede: string;
-  categoryCta: string;
-  projectCta: string;
-  footerNote: string;
-}
+/* Every heading, label and line of wording on the public site is listed in ui-text.ts. */
+export type { SiteCopy } from "./ui-text";
 
 /** The site's two colour families — everything else (teal shades, amber/gold) is mixed from these. */
 export interface Theme {

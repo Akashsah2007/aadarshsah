@@ -1,11 +1,12 @@
 import Link from "@/components/Link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
-import { MediaBadges, MediaPlayer, MediaThumb, MissingMedia, type MediaLite } from "./Media";
+import { MediaPlayer, MediaThumb, MissingMedia, type MediaLite } from "./Media";
 import { useAutoplay } from "./useAutoplay";
 import { useRetry } from "./useRetry";
 import type { ProjectCardData } from "@/lib/cards";
 import { ratioOf } from "@/lib/format";
+import { ed, projectMark } from "@/lib/edit";
 
 /*
  * Justified "contact sheet": every row shares one height and each item is as
@@ -20,7 +21,7 @@ function ratioFor(media: MediaLite | null): number {
 export function ProjectSheetCard({ project, index, priority }: { project: ProjectCardData; index: number; priority?: boolean }) {
   const [r, setR] = useState(() => ratioFor(project.cover));
   return (
-    <article className="sheet-item" style={{ "--r": r, "--d": index % 4 } as React.CSSProperties} data-reveal>
+    <article className="sheet-item" style={{ "--r": r, "--d": index % 4 } as React.CSSProperties} data-reveal {...projectMark(project.id)}>
       <Link href={project.href} className="sheet-link">
         {project.cover ? (
           <MediaThumb media={project.cover} onRatio={setR} priority={priority} />
@@ -30,10 +31,9 @@ export function ProjectSheetCard({ project, index, priority }: { project: Projec
         <div className="sheet-caption">
           <p className="sheet-meta">
             <span>{project.categoryLabel}</span>
-            {project.cover && <MediaBadges media={project.cover} />}
           </p>
-          <h3 className="sheet-title">{project.title}</h3>
-          {project.type && <p className="sheet-type">{project.type}</p>}
+          <h3 className="sheet-title" {...ed(`project.${project.id}.title`)}>{project.title}</h3>
+          {project.type && <p className="sheet-type" {...ed(`project.${project.id}.type`)}>{project.type}</p>}
         </div>
       </Link>
     </article>

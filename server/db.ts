@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { createClient, type Client, type InArgs, type Transaction } from "@libsql/client";
 import { DB_PATH, ensureDirs } from "./storage";
 import { DEFAULT_CONTENT } from "@/lib/content-defaults";
-import { importGymWork } from "./gym-import";
+import { importEarlierWork } from "./earlier-work";
 import { SAMPLE_PROJECTS } from "./seed";
 
 /*
@@ -175,7 +175,7 @@ export function dbReady(): Promise<void> {
     await c.execute("PRAGMA foreign_keys = ON");
     await migrate(c);
     // Extra content, not part of the schema: the site must still open if it can't be added.
-    await importGymWork(c).catch((err) => console.error("Couldn't add the earlier gym work:", err));
+    await importEarlierWork(c).catch((err) => console.error("Couldn't add the earlier work:", err));
   })().catch((err) => {
     globalForDb.__visualsReady = undefined; // let the next request try again
     throw err;

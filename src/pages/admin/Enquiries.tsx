@@ -76,8 +76,7 @@ export default function EnquiriesAdmin() {
     <>
       <header className="a-head">
         <div>
-          <p className="a-eyebrow">Enquiries</p>
-          <h1>Project enquiries</h1>
+          <h1>Messages</h1>
         </div>
       </header>
 

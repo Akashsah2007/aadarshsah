@@ -2,21 +2,24 @@ import fs from "node:fs";
 import path from "node:path";
 import { Router, type Request } from "express";
 import { CATEGORIES, getCategory, isCategory } from "@/lib/categories";
+import { projectHref } from "@/lib/cards";
 import { DEFAULT_CONTENT } from "@/lib/content-defaults";
-import { SECTION_MEDIA_TARGETS, SOCIAL_PLATFORMS, type SiteCopy, type Social } from "@/lib/content-types";
+import { SECTION_MEDIA_TARGETS, SOCIAL_PLATFORMS, type SiteContent, type SiteCopy, type Social } from "@/lib/content-types";
 import { socialUrlFrom } from "@/lib/format";
 import { CLOUDINARY_MAX } from "@/lib/cloudinary";
 import type {
   AdminContentPayload,
   AdminMe,
   DashboardPayload,
+  EditorPayload,
   MediaHealthPayload,
   EnquiriesPayload,
   FormResult,
   SettingsPayload,
   StoragePayload,
+  VideoInfo,
 } from "@/lib/payloads";
-import { ENQUIRY_STATUSES, type EnquiryStatus, type UploadedMedia } from "@/lib/types";
+import { ENQUIRY_STATUSES, type EnquiryStatus, type Media, type UploadedMedia } from "@/lib/types";
 import {
   adminConfigured,
   adminUsername,
@@ -44,6 +47,7 @@ import {
   setEnquiryStatus,
 } from "./enquiries";
 import { streamBackup } from "./backup";
+import { buildSitePayload, projectPayloadFor } from "./site";
 import { all, getMeta, transaction } from "./db";
 import { mailProvider, mailRecipient, mailSource, saveMailConfig, sendTestEmail, storedMailConfig } from "./mail";
 import {
@@ -516,6 +520,76 @@ adminApi.post("/projects/:id/media", async (req, res) => {
   res.json({ ok: true });
 });
 
+/* ---------- Videos by link ---------- */
+
+/** The project already showing this video, if there is one. */
+const projectWithVideo = (src: string) =>
+  all<{ id: number; title: string }>(
+    "SELECT p.id, p.title FROM media m JOIN projects p ON p.id = m.project_id WHERE m.src = ? AND m.deleted_at IS NULL AND p.deleted_at IS NULL LIMIT 1",
+    src
+  ).then((rows) => rows[0] ?? null);
+
+const BAD_VIDEO_LINK = "Paste a YouTube (including Shorts) or Vimeo link.";
+
+/** What a pasted link points to, shown before it's added. */
+adminApi.get("/video-info", async (req, res) => {
+  const video = await resolveEmbed(String(req.query.url ?? "").slice(0, 500));
+  if (!video) return void res.status(400).json({ error: BAD_VIDEO_LINK });
+  res.json({
+    src: video.src,
+    title: video.title ?? "",
+    poster: video.poster,
+    width: video.width,
+    height: video.height,
+    warning: video.warning ?? "",
+    existing: await projectWithVideo(video.src),
+  } satisfies VideoInfo);
+});
+
+/** Adds a video to the site in one step: a project with the video as its final work, published. */
+adminApi.post("/videos", async (req, res) => {
+  const b = body(req);
+  const category = str(b, "category", 40);
+  const video = await resolveEmbed(str(b, "url", 500));
+  if (!video) return void res.status(400).json({ error: BAD_VIDEO_LINK });
+  if (!isCategory(category)) return void res.status(400).json({ error: "Choose what kind of work it is." });
+  const title = str(b, "title", 140) || video.title;
+  if (!title) return void res.status(400).json({ error: "Give the video a title." });
+  const existing = await projectWithVideo(video.src);
+  if (existing) return void res.status(409).json({ error: `That video is already on your site, in “${existing.title}”.` });
+  const id = await createProject({
+    slug: await uniqueSlug(title),
+    category,
+    title,
+    type: "",
+    summary: str(b, "summary", 400),
+    client: "",
+    year: "",
+    role: "",
+    software: [],
+    details: {},
+    link: "",
+    featured: false,
+    published: false,
+    collab: b.gym === true,
+    sortOrder: await nextSortOrder(),
+  });
+  await createMedia({
+    projectId: id,
+    slot: "primary",
+    kind: "embed",
+    src: video.src,
+    poster: video.poster,
+    width: video.width,
+    height: video.height,
+    duration: video.duration,
+    alt: title,
+  });
+  await setProjectFlag(id, "published", true);
+  const project = await getProject(id);
+  res.json({ ok: true, id, href: project ? projectHref(project) : "/" });
+});
+
 adminApi.post("/projects/:id/embed", async (req, res) => {
   const project = await getProject(idParam(req));
   if (!project) {
@@ -539,6 +613,7 @@ adminApi.post("/projects/:id/embed", async (req, res) => {
     poster: parsed.poster,
     width,
     height,
+    duration: parsed.duration,
     alt: slot === "primary" ? project.title : `${project.title} — video`,
   });
   if (replacing) await deleteMedia(replacing.id);
@@ -628,7 +703,7 @@ adminApi.post("/sections/:target/embed", async (req, res) => {
   }
   const [width, height] = EMBED_SHAPES[str(b, "shape", 20)] ?? [parsed.width, parsed.height];
   const previous = await attachToSection(target, () =>
-    createMedia({ projectId: null, slot: "site", kind: "embed", src: parsed.src, poster: parsed.poster, width, height })
+    createMedia({ projectId: null, slot: "site", kind: "embed", src: parsed.src, poster: parsed.poster, width, height, duration: parsed.duration })
   );
   res.json({ ok: true, previous });
 });
@@ -656,12 +731,24 @@ adminApi.post("/sections/:target/restore", async (req, res) => {
 
 /* ---------- Site content ---------- */
 
+/** What's in each picture slot, by target. */
+async function mediaSlots(content: SiteContent): Promise<Record<string, Media | null>> {
+  const targets = [...SECTION_MEDIA_TARGETS, ...CATEGORIES.map((c) => `discipline:${c.slug}` as const)];
+  return Object.fromEntries(await Promise.all(targets.map(async (t) => [t, await getMedia(targetMediaId(content, t))] as const)));
+}
+
+/** The site exactly as visitors get it, never from the cache. With ?page=/work/…, a project's page too. */
+adminApi.get("/site", async (req, res) => {
+  const [site, project] = await Promise.all([buildSitePayload(), projectPayloadFor(String(req.query.page ?? "/"))]);
+  const payload: EditorPayload = { site: project ? { ...site, project } : site, slots: await mediaSlots(site.content) };
+  res.json(payload);
+});
+
 adminApi.get("/content", async (_req, res) => {
   const content = await getContent();
-  const targets = [...SECTION_MEDIA_TARGETS, ...CATEGORIES.map((c) => `discipline:${c.slug}` as const)];
   const payload: AdminContentPayload = {
     content,
-    slots: Object.fromEntries(await Promise.all(targets.map(async (t) => [t, await getMedia(targetMediaId(content, t))] as const))),
+    slots: await mediaSlots(content),
     maxUploadMb: Math.round(MAX_UPLOAD_BYTES / 1048576),
   };
   res.json(payload);
@@ -738,7 +825,6 @@ adminApi.put("/content/:section", async (req, res) => {
         tagline: str(b, "tagline", 160),
         greeting: str(b, "greeting", 40),
         intro: str(b, "intro", 300),
-        description: str(b, "description", 600),
         location: str(b, "location", 80),
       });
       break;
@@ -823,7 +909,6 @@ adminApi.put("/content/:section", async (req, res) => {
     case "showreel":
       await saveContent("showreel", {
         ...current.showreel,
-        label: str(b, "label", 60),
         title: str(b, "title", 140) || DEFAULT_CONTENT.showreel.title,
         caption: str(b, "caption", 400),
       });
@@ -835,9 +920,7 @@ adminApi.put("/content/:section", async (req, res) => {
       if (half >= 0) return fail(rows[half].q ? `“${rows[half].q}” needs an answer.` : `The answer starting “${rows[half].a.slice(0, 40)}” needs a question.`);
       if (rows.length > FAQ_MAX) return fail(`That's ${rows.length} questions — ${FAQ_MAX} is the most the page can hold.`);
       await saveContent("faq", {
-        label: str(b, "label", 60),
         title: str(b, "title", 140) || DEFAULT_CONTENT.faq.title,
-        lede: str(b, "lede", 400),
         items: rows,
       });
       break;
@@ -849,7 +932,8 @@ adminApi.put("/content/:section", async (req, res) => {
         if (!(key in b)) continue;
         next[key] = str(b, key, 400) || DEFAULT_CONTENT.copy[key];
       }
-      await saveContent("copy", next);
+      // Sent along with every section, so usually nothing in it has changed.
+      if (JSON.stringify(next) !== JSON.stringify(current.copy)) await saveContent("copy", next);
       break;
     }
     case "theme": {

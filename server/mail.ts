@@ -111,7 +111,7 @@ interface Message {
 async function send(msg: Message): Promise<void> {
   const m = await resolveMail();
   if (!m) throw new Error("Email is not configured");
-  if (!msg.to) throw new Error("No recipient: add one in Admin → Settings or the contact email in Site content");
+  if (!msg.to) throw new Error("No recipient: add one in Admin → Settings or the contact email in Edit site");
 
   if (m.provider === "resend") {
     const res = await fetch("https://api.resend.com/emails", {

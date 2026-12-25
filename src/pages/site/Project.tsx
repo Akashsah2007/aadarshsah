@@ -1,24 +1,26 @@
 import { Navigate, useParams } from "react-router";
 import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import Link from "@/components/Link";
-import { getCategory } from "@/lib/categories";
+import { disciplineName, fieldText, getCategory } from "@/lib/categories";
 import { liteOf, projectHref, type ProjectCardData } from "@/lib/cards";
 import { GYM_PATH } from "@/lib/gym";
-import { orientation, paragraphs, ratioOf } from "@/lib/format";
+import { fill, orientation, paragraphs, ratioOf } from "@/lib/format";
+import type { SiteCopy } from "@/lib/content-types";
 import type { ProjectPayload } from "@/lib/payloads";
 import type { MediaLite } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 import { usePageMeta, useSite } from "@/site/SiteData";
 import { projectDescription } from "@/lib/seo";
-import { MediaBadges, MediaPlayer } from "@/components/media/Media";
+import { MediaPlayer } from "@/components/media/Media";
 import { MediaSheet } from "@/components/media/ContactSheet";
 import NotFoundPage from "./NotFound";
+import { ed, projectMark } from "@/lib/edit";
+import { T } from "@/components/site/T";
 
 export default function ProjectPage() {
   const { category = "", slug = "" } = useParams();
-  const { content, projects } = useSite();
+  const { content, projects, project: booted } = useSite();
   // Opened directly, the page already carries its project; coming from another page, it's fetched.
-  const booted = window.__BOOT__?.project;
   const ready = booted?.project.slug === slug ? booted : undefined;
   const fetched = useApi<ProjectPayload>(ready ? null : `/api/projects/${encodeURIComponent(slug)}`);
   const data = ready ?? fetched.data;
@@ -29,14 +31,16 @@ export default function ProjectPage() {
   const shownCategory = shown ? getCategory(shown.category) : undefined;
   usePageMeta(
     shown?.title ?? "Project",
-    shown && shownCategory ? projectDescription(shown.title, shownCategory.label, content.profile.name, shown.summary) : undefined
+    shown && shownCategory ? projectDescription(shown.title, disciplineName(content.services, shownCategory.slug), content.profile.name, shown.summary) : undefined
   );
 
-  if (!ready && fetched.loading) return card ? <ProjectSkeleton card={card} gymLabel={content.experience.navLabel} /> : <div className="project-loading" aria-busy="true" />;
+  if (!ready && fetched.loading) return card ? <ProjectSkeleton card={card} /> : <div className="project-loading" aria-busy="true" />;
   if (!data || !project) return <NotFoundPage embedded />;
   if (project.category !== category) return <Navigate to={projectHref(project)} replace />;
 
   const c = getCategory(project.category)!;
+  const { copy } = content;
+  const name = disciplineName(content.services, c.slug);
   const cover = liteOf(project.cover, project.title);
   const gallery = project.media
     .filter((m) => m.id !== project.cover?.id)
@@ -52,19 +56,21 @@ export default function ProjectPage() {
   const [brief, ...story] = filled[0]?.key === c.fields[0].key ? filled : [undefined, ...filled];
   const { prev, next } = data;
 
-  const meta: [string, string][] = [
-    [c.typeLabel, project.type],
-    ["Year", project.year],
-    ["Client", project.client],
-    ["My role", project.role],
-    [c.softwareLabel, project.software.join(", ")],
-  ].filter((m): m is [string, string] => !!m[1]);
+  const at = `project.${project.id}`;
+  const spec = (label: keyof SiteCopy, field: string, value: string): Spec => ({ label: copy[label], labelAt: `copy.${label}`, value, at: `${at}.${field}` });
+  const meta = [
+    spec(fieldText(c.slug, "type"), "type", project.type),
+    spec("projectYear", "year", project.year),
+    spec("projectClient", "client", project.client),
+    spec("projectRole", "role", project.role),
+    spec(fieldText(c.slug, "software"), "software", project.software.join(", ")),
+  ].filter((m) => m.value);
 
   return (
     <article className={`project${split ? " project--split" : ""}`}>
       <header className="container project-head">
         <nav className="crumbs" aria-label="Breadcrumb">
-          <Trail collab={project.collab} category={c} gymLabel={content.experience.navLabel} />
+          <Trail collab={project.collab} category={c.slug} />
           <span aria-hidden="true">/</span>
           <span aria-current="page">{project.title}</span>
         </nav>
@@ -76,14 +82,11 @@ export default function ProjectPage() {
         )}
         <div className="project-head-grid">
           <div className="project-head-main">
-            <p className="eyebrow">
-              {c.index} · {c.label}
-            </p>
-            <h1 className="project-title t-display">{project.title}</h1>
-            {project.summary && <p className="lead project-summary">{project.summary}</p>}
+            <h1 className="project-title t-display" {...ed(`${at}.title`)}>{project.title}</h1>
+            {project.summary && <p className="lead project-summary" {...ed(`${at}.summary`)}>{project.summary}</p>}
             {project.link && (
               <a href={project.link} target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--sm project-link">
-                View live <ExternalLink aria-hidden="true" />
+                <T k="copy.projectLive">{copy.projectLive}</T> <ExternalLink aria-hidden="true" />
               </a>
             )}
           </div>
@@ -94,14 +97,9 @@ export default function ProjectPage() {
 
       <div className={`project-body${split ? " project-body--split container" : ""}`} style={stageVars as React.CSSProperties}>
         {cover && (
-          <section className={`project-stage${split ? "" : " project-stage--band"}`} aria-label={c.finalLabel}>
+          <section className={`project-stage${split ? "" : " project-stage--band"}`} aria-label={c.finalLabel} {...projectMark(project.id)}>
             <div className={split ? "" : "container"}>
               <div className="stage-inner">
-                <div className="stage-label">
-                  {/* A still from a film is a key frame, not "final video". */}
-                  <span className="meta">{cover.kind === "image" && c.slug !== "graphic-design" ? "Key frame" : c.finalLabel}</span>
-                  <MediaBadges media={cover} />
-                </div>
                 <div className="stage-media">
                   <MediaPlayer media={cover} maxHeight={maxH} />
                   {project.link && (
@@ -121,20 +119,19 @@ export default function ProjectPage() {
           {meta.length > 0 && <Specs meta={meta} className={split ? "project-meta--side" : "project-meta--below"} />}
           {brief && (
             <div className="story-brief" data-reveal>
-              <h2 className="meta">{brief.label}</h2>
-              <p className="story-brief-text">{project.details[brief.key]}</p>
+              <h2 className="meta" {...ed(`copy.${fieldText(c.slug, brief.key)}`)}>{copy[fieldText(c.slug, brief.key)]}</h2>
+              <p className="story-brief-text" {...ed(`${at}.details.${brief.key}`)}>{project.details[brief.key]}</p>
             </div>
           )}
           {story.length > 0 && (
             <ol className="story-list">
-              {story.map((f, i) =>
+              {story.map((f) =>
                 f ? (
                   <li key={f.key} className="story-row" data-reveal>
-                    <h2 className="story-label">
-                      <span>{String(i + 1).padStart(2, "0")}</span>
-                      {f.label}
+                    <h2 className="story-label" {...ed(`copy.${fieldText(c.slug, f.key)}`)}>
+                      {copy[fieldText(c.slug, f.key)]}
                     </h2>
-                    <div className="prose">
+                    <div className="prose" {...ed(`${at}.details.${f.key}`, true)}>
                       {paragraphs(project.details[f.key]).map((p, j) => (
                         <p key={j}>{p}</p>
                       ))}
@@ -144,14 +141,14 @@ export default function ProjectPage() {
               )}
             </ol>
           )}
-          {!filled.length && !cover && <p className="empty-note">Project details are coming soon.</p>}
+          {!filled.length && !cover && <p className="empty-note" {...ed("copy.projectSoon")}>{copy.projectSoon}</p>}
         </section>
       </div>
 
       {gallery.length > 0 && (
-        <section className="container project-gallery" aria-labelledby="gallery-title">
-          <h2 id="gallery-title" className="meta text-teal">
-            More from this project
+        <section className="container project-gallery" aria-labelledby="gallery-title" {...projectMark(project.id)}>
+          <h2 id="gallery-title" className="meta text-teal" {...ed("copy.projectMore")}>
+            {copy.projectMore}
           </h2>
           <MediaSheet items={gallery} />
         </section>
@@ -159,7 +156,7 @@ export default function ProjectPage() {
 
       <p className="container project-back">
         <Link href={project.collab ? GYM_PATH : `/work/${c.slug}`} className="link-arrow">
-          <ArrowLeft aria-hidden="true" /> {project.collab ? "All gym work" : `All ${c.label.toLowerCase()}`}
+          <ArrowLeft aria-hidden="true" /> {project.collab ? <T k="copy.projectAllGym">{copy.projectAllGym}</T> : fill(copy.projectAll, { service: name.toLowerCase() })}
         </Link>
       </p>
       {(prev || next) && (
@@ -169,9 +166,9 @@ export default function ProjectPage() {
               <NavThumb card={prev} />
               <span className="project-nav-text">
                 <small>
-                  <ArrowLeft aria-hidden="true" /> Previous
+                  <ArrowLeft aria-hidden="true" /> <T k="copy.projectPrevious">{copy.projectPrevious}</T>
                 </small>
-                <span>{prev.title}</span>
+                <span {...ed(`project.${prev.id}.title`)}>{prev.title}</span>
               </span>
             </Link>
           )}
@@ -180,9 +177,9 @@ export default function ProjectPage() {
               <NavThumb card={next} />
               <span className="project-nav-text">
                 <small>
-                  Next <ArrowRight aria-hidden="true" />
+                  <T k="copy.projectNext">{copy.projectNext}</T> <ArrowRight aria-hidden="true" />
                 </small>
-                <span>{next.title}</span>
+                <span {...ed(`project.${next.id}.title`)}>{next.title}</span>
               </span>
             </Link>
           )}
@@ -191,9 +188,9 @@ export default function ProjectPage() {
 
       <aside className="cta-band on-teal">
         <div className="container cta-band-inner">
-          <p className="cta-band-title">{content.copy.projectCta}</p>
+          <p className="cta-band-title" {...ed("copy.projectCta")}>{copy.projectCta}</p>
           <Link href={`/contact?service=${c.slug}`} className="btn btn--paper">
-            Start an enquiry <ArrowRight />
+            <T k="copy.ctaButton">{copy.ctaButton}</T> <ArrowRight />
           </Link>
         </div>
       </aside>
@@ -202,24 +199,32 @@ export default function ProjectPage() {
 }
 
 /* Where a piece belongs: the gym page, or the portfolio and its discipline. */
-function Trail({ collab, category, gymLabel }: { collab: boolean; category: { slug: string; label: string }; gymLabel: string }) {
-  if (collab) return <Link href={GYM_PATH}>{gymLabel}</Link>;
+function Trail({ collab, category }: { collab: boolean; category: string }) {
+  const { copy, experience, services } = useSite().content;
+  if (collab) return <Link href={GYM_PATH}>{experience.navLabel}</Link>;
   return (
     <>
-      <Link href="/work">Work</Link>
+      <Link href="/work">{copy.navWork}</Link>
       <span aria-hidden="true">/</span>
-      <Link href={`/work/${category.slug}`}>{category.label}</Link>
+      <Link href={`/work/${category}`}>{disciplineName(services, category)}</Link>
     </>
   );
 }
 
-function Specs({ meta, className }: { meta: [string, string][]; className: string }) {
+interface Spec {
+  label: string;
+  labelAt: string;
+  value: string;
+  at: string;
+}
+
+function Specs({ meta, className }: { meta: Spec[]; className: string }) {
   return (
     <dl className={`project-meta ${className}`}>
-      {meta.map(([k, v]) => (
-        <div key={k}>
-          <dt>{k}</dt>
-          <dd>{v}</dd>
+      {meta.map((m) => (
+        <div key={m.at}>
+          <dt {...ed(m.labelAt)}>{m.label}</dt>
+          <dd {...ed(m.at)}>{m.value}</dd>
         </div>
       ))}
     </dl>
@@ -238,7 +243,7 @@ function NavThumb({ card }: { card: ProjectCardData }) {
 }
 
 /* Shown for the moment it takes to load a project: the real title and poster, the rest as placeholders. */
-function ProjectSkeleton({ card, gymLabel }: { card: ProjectCardData; gymLabel: string }) {
+function ProjectSkeleton({ card }: { card: ProjectCardData }) {
   const c = getCategory(card.category)!;
   const still = card.cover?.poster || (card.cover?.kind === "image" ? card.cover.src : "");
   const r = card.cover ? ratioOf(card.cover.width, card.cover.height) : null;
@@ -246,13 +251,10 @@ function ProjectSkeleton({ card, gymLabel }: { card: ProjectCardData; gymLabel: 
     <article className="project project--loading" aria-busy="true">
       <header className="container project-head">
         <nav className="crumbs" aria-label="Breadcrumb">
-          <Trail collab={card.collab} category={c} gymLabel={gymLabel} />
+          <Trail collab={card.collab} category={c.slug} />
         </nav>
         <div className="project-head-grid">
           <div className="project-head-main">
-            <p className="eyebrow">
-              {c.index} · {c.label}
-            </p>
             <h1 className="project-title t-display">{card.title}</h1>
             {card.summary && <p className="lead project-summary">{card.summary}</p>}
           </div>

@@ -1,12 +1,11 @@
 import type { Contact, SiteCopy } from "@/lib/content-types";
-import { SOCIAL_LABELS } from "@/lib/content-types";
 import type { MediaLite } from "@/components/media/Media";
-import { telLink, whatsappLink } from "@/lib/format";
+import { fill, telLink, whatsappLink } from "@/lib/format";
 import { SocialIcon } from "@/components/graphics/SocialIcon";
 import { SectionMedia } from "@/components/media/SectionMedia";
-import { Slate } from "@/components/site/Slate";
 import { Accent } from "@/components/site/Accent";
 import { EnquiryForm } from "./EnquiryForm";
+import { ed, slotMark } from "@/lib/edit";
 
 export function ContactSection({
   contact,
@@ -25,45 +24,21 @@ export function ContactSection({
 }) {
   const Heading = headingLevel;
   const wa = whatsappLink(contact.whatsapp || contact.phone);
-  const socials = contact.socials.filter((s) => s.url);
 
   const direct = [
-    contact.email && { icon: "mail" as const, label: "Email", value: contact.email, href: `mailto:${contact.email}` },
-    contact.phone && { icon: "phone" as const, label: "Phone", value: contact.phone, href: telLink(contact.phone) },
-    wa && { icon: "whatsapp" as const, label: "WhatsApp", value: "Message on WhatsApp", href: wa, external: true },
-  ].filter(Boolean) as { icon: "mail" | "phone" | "whatsapp"; label: string; value: string; href: string; external?: boolean }[];
+    contact.email && { icon: "mail" as const, label: copy.contactEmail, labelAt: "copy.contactEmail", at: "contact.email", value: contact.email, href: `mailto:${contact.email}` },
+    contact.phone && { icon: "phone" as const, label: copy.contactPhone, labelAt: "copy.contactPhone", at: "contact.phone", value: contact.phone, href: telLink(contact.phone) },
+    wa && { icon: "whatsapp" as const, label: "WhatsApp", at: "copy.contactWhatsapp", value: copy.contactWhatsapp, href: wa, external: true },
+  ].filter(Boolean) as { icon: "mail" | "phone" | "whatsapp"; label: string; labelAt?: string; at: string; value: string; href: string; external?: boolean }[];
 
   return (
     <section className="section contact" id={id} aria-labelledby="contact-title">
       <div className="container contact-grid">
         <div className="contact-intro" data-reveal>
-          <Slate label={copy.contactLabel} />
-          <Heading id="contact-title" className="h-section">
+          <Heading id="contact-title" className="h-section" {...ed("copy.contactTitle")}>
             <Accent text={copy.contactTitle} />
           </Heading>
-          {copy.contactLede && <p className="contact-lede">{copy.contactLede}</p>}
-
-          {/* What happens after sending — so the form isn't a leap into the unknown. */}
-          <ol className="contact-steps">
-            <li>
-              <b>01</b>
-              <span>
-                <strong>Tell me the idea</strong> — what it is, who it's for, when you need it.
-              </span>
-            </li>
-            <li>
-              <b>02</b>
-              <span>
-                <strong>I reply {copy.contactReply || "soon"}</strong> with questions or a first plan.
-              </span>
-            </li>
-            <li>
-              <b>03</b>
-              <span>
-                <strong>We agree scope &amp; budget</strong>, then shooting, cutting or designing starts.
-              </span>
-            </li>
-          </ol>
+          {copy.contactLede && <p className="contact-lede" {...ed("copy.contactLede")}>{copy.contactLede}</p>}
 
           {direct.length > 0 && (
             <ul className="contact-direct">
@@ -74,8 +49,8 @@ export function ContactSection({
                       <SocialIcon platform={d.icon} />
                     </span>
                     <span>
-                      <small>{d.label}</small>
-                      <strong>{d.value}</strong>
+                      <small {...(d.labelAt ? ed(d.labelAt) : undefined)}>{d.label}</small>
+                      <strong {...ed(d.at)}>{d.value}</strong>
                     </span>
                   </a>
                 </li>
@@ -83,20 +58,8 @@ export function ContactSection({
             </ul>
           )}
 
-          {socials.length > 0 && (
-            <ul className="social-row social-row--ink">
-              {socials.map((s) => (
-                <li key={s.platform}>
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={SOCIAL_LABELS[s.platform]}>
-                    <SocialIcon platform={s.platform} />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-
           {media && (
-            <div className="contact-media cropmarks">
+            <div className="contact-media" {...slotMark("contact")}>
               <SectionMedia media={media} mode="player" maxHeight="min(36vh, 300px)" />
             </div>
           )}
@@ -105,7 +68,7 @@ export function ContactSection({
         <div data-reveal style={{ "--d": 1 } as React.CSSProperties}>
           <EnquiryForm
             defaultService={defaultService}
-            successText={copy.contactReply ? `${copy.contactSuccess} Usually ${copy.contactReply}.` : copy.contactSuccess}
+            successText={`${copy.contactSuccess} ${fill(copy.contactUsually, { time: copy.contactReply })}`}
           />
         </div>
       </div>

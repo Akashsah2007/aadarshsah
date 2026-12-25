@@ -239,6 +239,10 @@ export interface ParsedEmbed {
   poster: string;
   width: number;
   height: number;
+  title?: string;
+  duration?: number;
+  /** Set when the video service says it can't be shown here. */
+  warning?: string;
 }
 
 /*
@@ -260,10 +264,35 @@ export async function youtubeStill(id: string): Promise<{ poster: string; vertic
 /** An embed with its best thumbnail and, for vertical YouTube videos pasted as an ordinary link, its real shape. */
 export async function resolveEmbed(input: string): Promise<ParsedEmbed | null> {
   const parsed = parseEmbedUrl(input);
-  const id = parsed?.src.match(YT_EMBED)?.[1];
-  const best = id ? await youtubeStill(id) : null;
-  if (!parsed || !best) return parsed;
-  return { ...parsed, poster: best.poster, ...(best.vertical && { width: 1080, height: 1920 }) };
+  if (!parsed) return null;
+  const id = parsed.src.match(YT_EMBED)?.[1];
+  const [best, about] = await Promise.all([id ? youtubeStill(id) : null, embedDetails(parsed.src)]);
+  if (!best) return { ...parsed, ...about };
+  return { ...parsed, ...about, poster: best.poster, ...(best.vertical && { width: 1080, height: 1920 }) };
+}
+
+/** Title (and, from Vimeo, the still, shape and length) as the video service publishes them. Empty if it can't be reached. */
+async function embedDetails(src: string): Promise<Partial<ParsedEmbed>> {
+  const yt = src.match(YT_EMBED)?.[1];
+  const vimeo = src.match(/^https:\/\/player\.vimeo\.com\/video\/(\d+)$/)?.[1];
+  const url = yt
+    ? `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${yt}`)}`
+    : `https://vimeo.com/api/oembed.json?width=1280&url=${encodeURIComponent(`https://vimeo.com/${vimeo}`)}`;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    if ([400, 401, 403, 404].includes(res.status)) {
+      return { warning: "This video may be private, removed, or not allowed on other websites. Check it plays before you share it." };
+    }
+    if (!res.ok) return {};
+    const d = (await res.json()) as Record<string, unknown>;
+    const title = typeof d.title === "string" ? d.title.replace(/\s+/g, " ").trim().slice(0, 140) : undefined;
+    if (yt) return { title };
+    const poster = typeof d.thumbnail_url === "string" && d.thumbnail_url.startsWith("https://i.vimeocdn.com/") ? d.thumbnail_url : "";
+    const [width, height, duration] = [d.width, d.height, d.duration].map((n) => (typeof n === "number" && n > 0 ? Math.round(n) : 0));
+    return { title, poster, duration, ...(width && height && { width, height }) };
+  } catch {
+    return {};
+  }
 }
 
 const YT_EMBED = /^https:\/\/www\.youtube-nocookie\.com\/embed\/([A-Za-z0-9_-]+)$/;

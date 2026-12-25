@@ -15,9 +15,12 @@ export default function ProjectNew() {
       <header className="a-head">
         <div>
           <Link href="/admin/projects" className="a-back">
-            <ArrowLeft /> Projects
+            <ArrowLeft /> My work
           </Link>
           <h1>{params.get("gym") === "1" ? "New gym project" : "New project"}</h1>
+          <p className="a-muted">
+            Give it a title first; the photo, video or design is added on the next page. Only have a YouTube link? <Link href="/admin#add-video">Add it here</Link>.
+          </p>
         </div>
       </header>
       <div className="a-card">

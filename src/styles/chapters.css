@@ -48,7 +48,7 @@
 .faq-item button {
   width: 100%;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 40px;
+  grid-template-columns: minmax(0, 1fr) 40px;
   align-items: center;
   gap: 12px;
   min-height: 72px;
@@ -56,12 +56,6 @@
   text-align: left;
   color: var(--ink);
   cursor: pointer;
-}
-.faq-num {
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  line-height: 1;
-  color: var(--brass-ink);
 }
 .faq-q {
   font-family: var(--font-heading);
@@ -112,7 +106,7 @@
 .faq-answer {
   min-height: 0;
   overflow: hidden;
-  padding: 0 52px 0 64px;
+  padding: 0 52px 0 18px;
   color: var(--muted);
 }
 .faq-answer p {
@@ -125,7 +119,7 @@
 }
 @media (max-width: 44.99rem) {
   .faq-item button {
-    grid-template-columns: 26px minmax(0, 1fr) 36px;
+    grid-template-columns: minmax(0, 1fr) 36px;
     padding-left: 12px;
   }
   .faq-icon {
@@ -133,7 +127,7 @@
     height: 36px;
   }
   .faq-answer {
-    padding: 0 12px 0 50px;
+    padding: 0 12px 0 14px;
   }
 }
 @media (min-width: 68.75rem) {
@@ -170,6 +164,29 @@
       background-color 0.25s,
       border-color 0.25s,
       transform 0.45s var(--ease-out);
+  }
+}
+
+/* ---------- Showreel: a vertical reel stands beside its heading instead of under it ---------- */
+
+@media (min-width: 45rem) {
+  .showreel[data-shape="tall"] .showreel-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: clamp(32px, 6vw, 96px);
+  }
+  .showreel[data-shape="tall"] .showreel-head {
+    display: grid;
+    justify-items: start;
+    gap: 18px;
+    margin: 0;
+  }
+  .showreel[data-shape="tall"] .h-section {
+    font-size: clamp(2.6rem, 1.2rem + 5vw, 5.4rem);
+  }
+  .showreel[data-shape="tall"] .showreel-stage {
+    margin-right: clamp(0px, 8vw, 140px);
   }
 }
 
@@ -277,17 +294,10 @@
 }
 .gym-service-list li {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
   align-content: start;
   gap: 4px 12px;
   padding: 22px 0;
   border-top: 1px solid var(--line-strong);
-}
-.gym-service-list .t-display {
-  grid-row: span 2;
-  font-size: 1.9rem;
-  line-height: 1;
-  color: var(--brass-ink);
 }
 .gym-service-list h3,
 .gym-highlights h3 {
@@ -431,71 +441,45 @@
   }
 
   /* The next steps arrive one after another. */
-  .js [data-reveal] .contact-steps li,
-  .js [data-reveal] .exp-services li,
-  .js [data-reveal] .about-follow li {
+  .js [data-reveal] .exp-services li {
     opacity: 0;
     transform: translate3d(0, 12px, 0);
     transition:
       opacity 0.5s var(--ease-out),
       transform 0.6s var(--ease-out);
   }
-  .js [data-reveal].is-in .contact-steps li,
-  .js [data-reveal].is-in .exp-services li,
-  .js [data-reveal].is-in .about-follow li {
+  .js [data-reveal].is-in .exp-services li {
     opacity: 1;
     transform: none;
   }
-  .js [data-reveal].is-in :is(.contact-steps, .exp-services, .about-follow) li:nth-child(1) {
+  .js [data-reveal].is-in .exp-services li:nth-child(1) {
     transition-delay: 0.15s;
   }
-  .js [data-reveal].is-in :is(.contact-steps, .exp-services, .about-follow) li:nth-child(2) {
+  .js [data-reveal].is-in .exp-services li:nth-child(2) {
     transition-delay: 0.23s;
   }
-  .js [data-reveal].is-in :is(.contact-steps, .exp-services, .about-follow) li:nth-child(3) {
+  .js [data-reveal].is-in .exp-services li:nth-child(3) {
     transition-delay: 0.31s;
   }
-  .js [data-reveal].is-in :is(.contact-steps, .exp-services, .about-follow) li:nth-child(n + 4) {
+  .js [data-reveal].is-in .exp-services li:nth-child(n + 4) {
     transition-delay: 0.39s;
   }
 
   .btn:active {
     transform: translateY(1px) scale(0.985);
   }
+}
 
-  @supports (animation-timeline: scroll()) {
-    .site-header::after {
-      content: "";
-      position: absolute;
-      inset: auto 0 -1px;
-      height: 2px;
-      background: var(--amber);
-      transform: scaleX(0);
-      transform-origin: left;
-      animation: page-progress linear both;
-      animation-timeline: scroll(root block);
-      pointer-events: none;
-    }
-    .menu-open .site-header::after {
-      opacity: 0;
-    }
-    /* The film perforations run through the gate as you scroll. */
-    .perfs {
-      animation: film-advance linear both;
-      animation-timeline: view();
-    }
-  }
+/* The strip of reels under the showreel: the pictures alone, as titles would cover such narrow cards on phones. */
+.showreel .loop-caption {
+  display: none;
 }
-@keyframes page-progress {
-  to {
-    transform: none;
+/* Tablets: the heading stays clear of a vertical showreel beside it. */
+@media (min-width: 45rem) and (max-width: 68.74rem) {
+  .showreel[data-shape="tall"] .h-section {
+    font-size: clamp(2.2rem, 0.2rem + 5vw, 3.6rem);
   }
-}
-@keyframes film-advance {
-  from {
-    background-position-x: 0;
-  }
-  to {
-    background-position-x: 220px;
+  .showreel[data-shape="tall"] .showreel-stage {
+    margin-right: 0;
   }
 }

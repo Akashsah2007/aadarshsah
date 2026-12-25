@@ -3,11 +3,10 @@ import { ArrowRight } from "lucide-react";
 import type { SiteContent } from "@/lib/content-types";
 import type { MediaLite } from "@/components/media/Media";
 import { SectionMedia } from "@/components/media/SectionMedia";
-import { SOCIAL_LABELS } from "@/lib/content-types";
-import { handleFromUrl } from "@/lib/format";
 import { LensPlaceholder } from "@/components/graphics/LensPlaceholder";
 import { SquircleFrame } from "@/components/graphics/Shapes";
-import { CATEGORIES } from "@/lib/categories";
+import { ed, slotMark } from "@/lib/edit";
+import { T } from "@/components/site/T";
 
 function splitName(greeting: string, name: string) {
   return { lead: greeting.trim(), name: `${name.trim()}.`.replace(/\.\.$/, ".") };
@@ -16,61 +15,38 @@ function splitName(greeting: string, name: string) {
 export function Hero({
   content,
   portrait,
-  counts,
 }: {
   content: SiteContent;
   portrait: MediaLite | null;
-  counts: Record<string, number>;
 }) {
-  const { profile, contact, services, copy } = content;
+  const { profile, copy } = content;
   const { lead, name } = splitName(profile.greeting, profile.name);
   const portraitRatio = portrait?.width && portrait.height ? portrait.width / portrait.height : 4 / 5;
-  const social = contact.socials.find((s) => s.url);
-  const facts: { label: string; value: string; href?: string }[] = [];
-  if (contact.email) facts.push({ label: "Email", value: contact.email, href: `mailto:${contact.email}` });
-  if (social) facts.push({ label: SOCIAL_LABELS[social.platform], value: handleFromUrl(social.url), href: social.url });
-  if (facts.length < 2 && profile.location) facts.push({ label: "Based in", value: profile.location });
 
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="container hero-grid">
         <div className="hero-copy">
-          <span className="hero-ghost t-display" aria-hidden="true">
-            Addy
-          </span>
           <h1 id="hero-title" className="hero-title t-display">
-            <span>{lead}</span> <span className="hero-name">{name}</span>
+            <span {...ed("profile.greeting")}>{lead}</span> <span className="hero-name" {...ed("profile.name")}>{name}</span>
           </h1>
-          <p className="hero-intro">{profile.intro}</p>
+          <p className="hero-intro" {...ed("profile.intro")}>{profile.intro}</p>
           <p className="hero-tagline">
             <span className="hero-tagline-rule" aria-hidden="true" />
-            {profile.tagline}
+            <T k="profile.tagline">{profile.tagline}</T>
           </p>
-          <p className="hero-desc">{profile.description}</p>
-
-          {/* Real contact details only — no filler when none are set yet. */}
-          {facts.length > 0 && (
-            <dl className="hero-facts">
-              {facts.slice(0, 2).map((f) => (
-                <div key={f.label}>
-                  <dt>{f.label}</dt>
-                  <dd>{f.href ? <a href={f.href}>{f.value}</a> : f.value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
 
           <div className="hero-cta">
             <Link href="/work" className="btn">
-              {copy.heroPrimaryCta} <ArrowRight />
+              <T k="copy.heroPrimaryCta">{copy.heroPrimaryCta}</T> <ArrowRight />
             </Link>
-            <Link href="/contact" className="btn btn--ghost">
+            <Link href="/contact" className="btn btn--ghost" {...ed("copy.heroSecondaryCta")}>
               {copy.heroSecondaryCta}
             </Link>
           </div>
         </div>
 
-        <figure className="hero-portrait">
+        <figure className="hero-portrait" {...slotMark("profile")}>
           {/* The owner's photo, still and whole: the squircle follows its own ratio. The tab icon's portrait stands in until one is uploaded. */}
           <div className="viewfinder">
             <SquircleFrame ratio={portrait ? portraitRatio : 4 / 5}>
@@ -86,21 +62,6 @@ export function Hero({
         </figure>
       </div>
 
-      <nav className="container discipline-index" aria-label="Disciplines">
-        {CATEGORIES.map((c) => {
-          const d = services.disciplines.find((x) => x.slug === c.slug);
-          const n = counts[c.slug] ?? 0;
-          return (
-            <Link key={c.slug} href={`/work/${c.slug}`} className="di-item" data-tone={c.tone}>
-              <span className="di-text">
-                <strong>{d?.title ?? c.label}</strong>
-                <small>{n ? `${n} project${n === 1 ? "" : "s"}` : (d?.tagline ?? "View work")}</small>
-              </span>
-              <ArrowRight className="di-arrow" aria-hidden="true" />
-            </Link>
-          );
-        })}
-      </nav>
     </section>
   );
 }

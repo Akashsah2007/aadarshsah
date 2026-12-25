@@ -1,7 +1,8 @@
 import type { SiteContent } from "./content-types";
+import { DEFAULT_COPY } from "./ui-text";
 
 /*
- * First-run content. Everything here is editable from Admin → Site content.
+ * First-run content. Everything here is editable from Admin → Edit site.
  * Contact details are intentionally blank: fill in your Gmail, phone and
  * social links in the admin and they appear across the site.
  */
@@ -11,8 +12,6 @@ export const DEFAULT_CONTENT: SiteContent = {
     tagline: "See the world through Addy's lens.",
     greeting: "Hi, I'm",
     intro: "I'm a videographer, video editor, motion graphics artist, and graphic designer.",
-    description:
-      "An independent creative turning moments, ideas and brands into visual stories — filmed with intent, cut with rhythm and designed to be remembered.",
     location: "",
     portraitId: null,
   },
@@ -118,15 +117,12 @@ export const DEFAULT_CONTENT: SiteContent = {
     { name: "CapCut", use: "Short-form & mobile edits" },
   ],
   showreel: {
-    label: "Showreel",
     title: "The *showreel*",
     caption: "",
     mediaId: null,
   },
   faq: {
-    label: "Good to know",
     title: "Questions, *answered*",
-    lede: "The things people usually ask before we start. Something missing? Just ask.",
     items: [
       {
         q: "What kind of projects do you take on?",
@@ -150,37 +146,7 @@ export const DEFAULT_CONTENT: SiteContent = {
       },
     ],
   },
-  copy: {
-    seoTitle: "Aadarsh Sah — Videographer, Video Editor & Graphic Designer | Visuals by Addy",
-    seoDescription:
-      "Aadarsh Sah is a videographer, video editor, motion graphics artist and graphic designer. See the world through Addy's lens.",
-    heroPrimaryCta: "Explore work",
-    heroSecondaryCta: "Contact",
-    expertiseLabel: "What I do",
-    expertiseTitle: "Creative *expertise*",
-    expertiseCta: "Discuss a project",
-    workLabel: "Selected work",
-    workTitle: "Frames, cuts *& compositions.*",
-    workCta: "View all work",
-    workEmpty: "New work is in the edit. Check back soon.",
-    experienceLabel: "Experience & collaboration",
-    aboutLabel: "Who I am",
-    aboutFollow: "Follow the work",
-    toolsLabel: "Tools & software",
-    toolsTitle: "The kit behind *the craft.*",
-    toolsLede: "The software I work in every day — chosen for the job, not the trend.",
-    contactLabel: "Project enquiry",
-    contactTitle: "Have a story to tell? *Let's frame it.*",
-    contactLede:
-      "Tell me about your project — what it is, who it's for and when you need it. The more detail you share, the more useful my first reply will be.",
-    contactSuccess: "I'll read through your project and reply to the email you provided.",
-    contactReply: "within 24 hours",
-    workPageTitle: "All *work*",
-    workPageLede: "Every piece is shown at its original aspect ratio — nothing cropped to fit a grid.",
-    categoryCta: "Need {service} for your next project?",
-    projectCta: "Have something like this in mind?",
-    footerNote: "videography, video editing, motion graphics & graphic design.",
-  },
+  copy: DEFAULT_COPY,
   theme: {
     teal: "#00655f",
     accent: "#f08a3c",

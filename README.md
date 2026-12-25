@@ -28,11 +28,12 @@ Sign in at **/admin** with the `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `.env.lo
 
 | Area | What you can do |
 | --- | --- |
-| Dashboard | New enquiries, setup checklist, remove sample projects |
-| Projects | Add / edit / delete, publish or draft, feature on the home page, mark as gym work (shown on `/gym` only), reorder |
+| Home | Add a YouTube or Vimeo video by pasting its link, shortcuts, latest messages, what is still to do |
+| My work | Add / edit / delete, publish or draft, feature on the home page, mark as gym work (shown on `/gym` only), reorder |
 | Project media | Upload images and videos (aspect ratio and duration are read automatically, a poster frame is captured from video), or link YouTube / Vimeo. Choose the final work, add gallery stills, write alt text and captions |
-| Enquiries | Read, mark as read / replied / archived, private notes, reply by email or WhatsApp, delete |
-| Site content | Every section's text plus an image, video or YouTube/Vimeo link for each (hero, showreel, the four disciplines, gym, about, contact), the gym page's own story and highlights, the FAQ's questions and answers, contact details and socials, tools, headings and button labels |
+| Messages | Read, mark as read / replied / archived, private notes, reply by email or WhatsApp, delete |
+| Edit site → Edit on the page | The real site inside the admin, at computer, tablet or phone width. Click a text to type on it, a picture or video to swap it, a project to edit it; add, move and remove list rows; undo and redo. Nothing is live until **Save**. The page in the frame is the same code visitors run, marked up by `src/lib/edit.ts` only when it's in that frame; the draft lives in `src/admin/site-draft.ts` and saves through the same API as the forms |
+| Edit site | Every section's text plus an image, video or YouTube/Vimeo link for each (hero, showreel, the four disciplines, gym, about, contact), the gym page's own story and highlights, the FAQ's questions and answers, contact details and socials, tools, headings and button labels |
 | Settings | Password, email delivery status and test email, storage usage |
 
 Sessions are random tokens stored hashed in SQLite and sent as an httpOnly, SameSite cookie. Sign-in is rate-limited. Every `/api/admin` request and every upload re-checks the session on the server; requests that change data must come from the site's own origin and be sent as JSON, which blocks cross-site form attacks.
@@ -129,6 +130,7 @@ src/                   the React app
   main.tsx, router.tsx entry point and routes
   pages/site/          home, /work, /work/:category, /work/:category/:slug, /contact, 404
   pages/admin/         sign-in, dashboard, projects, enquiries, site content, settings
+  site/EditLayer.tsx   clicking and typing on the page, inside the visual editor
   site/                public layout and the shared site data
   admin/actions.ts     admin form actions (call the JSON API)
   components/          site chrome, sections, media frames, admin UI, SVG motifs

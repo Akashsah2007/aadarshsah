@@ -65,10 +65,11 @@ function contentSecurityPolicy(scripts: string[]): string {
     "default-src 'self'",
     `script-src 'self' ${hashes}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: https://i.ytimg.com ${media}`,
+    `img-src 'self' data: blob: https://i.ytimg.com https://i.vimeocdn.com ${media}`,
     `media-src 'self' blob: ${media}`,
     "font-src 'self' data:",
-    "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
+    // 'self': the admin's visual editor shows the site in a frame.
+    "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com",
     // Uploads from the admin go straight to the cloud storage.
     `connect-src 'self' https://vercel.com https://blob.vercel-storage.com https://api.cloudinary.com ${media}`,
     "object-src 'none'",

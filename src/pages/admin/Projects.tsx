@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Eye, EyeOff, GripVertical, Pencil, Plus, RotateCcw, Search, Star, Trash2, Users } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Eye, EyeOff, GripVertical, Dumbbell, Pencil, Plus, RotateCcw, Search, Star, Trash2, Video } from "lucide-react";
 import Link from "@/components/Link";
-import { ConfirmButton, SubmitButton } from "@/components/admin/ConfirmButton";
-import { deleteProjectWithUndo, purgeProject, reorderProjects, restoreProject, toggleProjectFlag, useAdminAction } from "@/admin/actions";
+import { AddVideo } from "@/components/admin/AddVideo";
+import { RowMenu } from "@/components/admin/RowMenu";
+import { deleteProjectWithUndo, purgeProject, reorderProjects, restoreProject, toggleProjectFlag } from "@/admin/actions";
 import { confirmDialog, toast } from "@/admin/feedback";
 import { CATEGORIES, getCategory, isCategory } from "@/lib/categories";
 import { projectHref } from "@/lib/cards";
@@ -35,7 +36,7 @@ function ProjectsTrash() {
       <header className="a-head">
         <div>
           <Link href="/admin/projects" className="a-back">
-            <ArrowLeft /> Projects
+            <ArrowLeft /> My work
           </Link>
           <h1>Trash</h1>
           <p className="a-muted">Deleted projects stay here for 30 days, then they and their files are removed for good.</p>
@@ -88,7 +89,8 @@ function ProjectsTrash() {
 }
 
 function ProjectsList() {
-  useAdminTitle("Projects");
+  useAdminTitle("My work");
+  const [adding, setAdding] = useState(false);
   const [params] = useSearchParams();
   const category = params.get("category") ?? "";
   const filter = isCategory(category) ? category : undefined;
@@ -140,13 +142,20 @@ function ProjectsList() {
     <RefreshContext.Provider value={reload}>
       <header className="a-head">
         <div>
-          <p className="a-eyebrow">Projects</p>
-          <h1>Your work</h1>
+          <h1>My work</h1>
+          <p className="a-muted">Every video, photo and design on your site. Press one to change it.</p>
         </div>
-        <Link href={`/admin/projects/new${filter ? `?category=${filter}` : ""}`} className="a-btn a-btn--primary">
-          <Plus /> New project
-        </Link>
+        <div className="a-head-actions">
+          <button type="button" className="a-btn a-btn--primary" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
+            <Video /> Add a video link
+          </button>
+          <Link href={`/admin/projects/new${filter ? `?category=${filter}` : ""}`} className="a-btn a-btn--ghost">
+            <Plus /> Upload a file
+          </Link>
+        </div>
       </header>
+
+      {adding && <AddVideo onAdded={reload} />}
 
       <div className="a-toolbar">
         <nav className="a-tabs" aria-label="Filter by category">
@@ -200,7 +209,6 @@ function ProjectsList() {
                 <th scope="col">Work</th>
                 <th scope="col">Category</th>
                 <th scope="col">Status</th>
-                <th scope="col">Updated</th>
                 <th scope="col">
                   <span className="sr-only">Actions</span>
                 </th>
@@ -253,45 +261,37 @@ interface RowOrder {
 }
 
 function ProjectRowAdmin({ p, order }: { p: Project; order?: RowOrder }) {
-  const act = useAdminAction();
   const [armed, setArmed] = useState(false);
   const still = p.cover?.poster || (p.cover?.kind === "image" ? p.cover.src : "");
-
   const refresh = useRefresh();
-  const flag = (name: "published" | "featured" | "collab", on: boolean, title: string, done: string, icon: React.ReactNode, lit = false) => (
-    <form
-      action={
-        name === "published" && on
-          ? // Unpublishing is one click, so it comes with an Undo.
-            async (fd) => {
-              try {
-                await toggleProjectFlag(fd);
-                toast(`“${p.title}” is now a draft.`, "ok", {
-                  label: "Undo",
-                  run: () => {
-                    const again = new FormData();
-                    again.set("id", String(p.id));
-                    again.set("flag", "published");
-                    again.set("value", "1");
-                    toggleProjectFlag(again).then(refresh, () => toast("Couldn't republish.", "error"));
-                  },
-                });
-              } catch {
-                toast("Couldn't unpublish.", "error");
-              }
-              refresh();
-            }
-          : act(toggleProjectFlag, done)
-      }
-    >
-      <input type="hidden" name="id" value={p.id} />
-      <input type="hidden" name="flag" value={name} />
-      <input type="hidden" name="value" value={on ? "0" : "1"} />
-      <SubmitButton className={`a-icon-btn${lit ? " is-on" : ""}`} title={title}>
-        {icon}
-      </SubmitButton>
-    </form>
-  );
+
+  /** Switches something on or off, with an Undo. */
+  const set = async (flag: "published" | "featured" | "collab", on: boolean, message: string) => {
+    const send = (value: boolean) => {
+      const fd = new FormData();
+      fd.set("id", String(p.id));
+      fd.set("flag", flag);
+      fd.set("value", value ? "1" : "0");
+      return toggleProjectFlag(fd);
+    };
+    try {
+      await send(on);
+      toast(message, "ok", { label: "Undo", run: () => send(!on).then(refresh, () => toast("Couldn't undo that.", "error")) });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "That didn't work. Try again.", "error");
+    }
+    refresh();
+  };
+  const remove = async () => {
+    const ok = await confirmDialog({
+      title: `Delete “${p.title}”?`,
+      message: "It's taken off the site straight away. You can undo for a few seconds; after that it stays in the trash for 30 days.",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
+    await deleteProjectWithUndo(p.id, p.title, refresh).catch(() => toast("Couldn't delete the project.", "error"));
+  };
 
   return (
     <tr
@@ -345,47 +345,42 @@ function ProjectRowAdmin({ p, order }: { p: Project; order?: RowOrder }) {
       <td data-label="Category">{getCategory(p.category)?.label}</td>
       <td>
         <span className="a-badges">
-          <span className={`a-badge ${p.published ? "a-badge--ok" : ""}`}>{p.published ? "Published" : "Draft"}</span>
+          <span className={`a-badge ${p.published ? "a-badge--ok" : ""}`}>{p.published ? "On the site" : "Hidden"}</span>
           {p.featured && <span className="a-badge a-badge--teal">Featured</span>}
           {p.collab && <span className="a-badge">Gym</span>}
           {p.isSample && <span className="a-badge a-badge--warn">Sample</span>}
           {!p.cover && <span className="a-badge a-badge--warn">Needs media</span>}
         </span>
       </td>
-      <td className="a-nowrap" data-label="Updated">
-        {formatDate(p.updatedAt)}
-      </td>
       <td className="a-cell-actions">
         <div className="a-row-actions">
-          {flag("published", p.published, p.published ? "Unpublish" : "Publish", p.published ? "Moved to drafts." : "Published — it's live.", p.published ? <EyeOff /> : <Eye />)}
-          {flag("featured", p.featured, p.featured ? "Remove from featured" : "Feature on home page", p.featured ? "No longer featured." : "Featured on the home page.", <Star />, p.featured)}
-          {flag("collab", p.collab, p.collab ? "Move back to the main portfolio" : "Move to the gym page", "Updated.", <Users />, p.collab)}
-          <Link href={`/admin/projects/${p.id}`} className="a-icon-btn" title="Edit" aria-label="Edit" draggable={false}>
-            <Pencil />
+          <Link href={`/admin/projects/${p.id}`} className="a-btn a-btn--ghost a-btn--sm" draggable={false}>
+            <Pencil /> Edit
           </Link>
-          {p.published && (
-            <a href={projectHref(p)} target="_blank" rel="noopener" className="a-icon-btn" title="View on site" aria-label="View on site" draggable={false}>
-              <ExternalLink />
-            </a>
+          {p.published ? (
+            <button type="button" className="a-btn a-btn--ghost a-btn--sm" onClick={() => set("published", false, `“${p.title}” is hidden from the site.`)}>
+              <EyeOff /> Hide
+            </button>
+          ) : (
+            <button type="button" className="a-btn a-btn--sm" onClick={() => set("published", true, `“${p.title}” is on the site.`)}>
+              <Eye /> Show
+            </button>
           )}
-          <form
-            action={async () => {
-              try {
-                await deleteProjectWithUndo(p.id, p.title, refresh);
-              } catch {
-                toast("Couldn't delete the project.", "error");
-              }
-            }}
-          >
-            <ConfirmButton
-              className="a-icon-btn a-icon-btn--danger"
-              title="Delete"
-              message={`Delete “${p.title}”?`}
-              detail="It's taken off the site straight away. You can undo for a few seconds; after that it stays in the trash for 30 days."
-            >
-              <Trash2 />
-            </ConfirmButton>
-          </form>
+          <RowMenu
+            label={`More for ${p.title}`}
+            items={[
+              ...(p.published ? [{ label: "See it on the site", icon: <ExternalLink />, href: projectHref(p) }] : []),
+              ...(p.featured
+                ? [{ label: "Stop leading the home page", icon: <Star />, run: () => set("featured", false, "No longer featured.") }]
+                : p.collab
+                  ? []
+                  : [{ label: "Lead the home page", icon: <Star />, run: () => set("featured", true, "Featured on the home page.") }]),
+              p.collab
+                ? { label: "Move to my work", icon: <Dumbbell />, run: () => set("collab", false, "Moved to your work.") }
+                : { label: "Move to the gym page", icon: <Dumbbell />, run: () => set("collab", true, "Moved to the gym page.") },
+              { label: "Delete", icon: <Trash2 />, run: remove, danger: true },
+            ]}
+          />
         </div>
       </td>
     </tr>

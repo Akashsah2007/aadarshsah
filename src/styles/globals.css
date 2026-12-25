@@ -50,7 +50,7 @@
 
   /*
    * The whole palette is mixed from two base colours, so the admin's Theme
-   * editor (Site content → Theme) can recolour the entire site from just two
+   * editor (Edit site → Colours) can recolour the entire site from just two
    * pickers. A browser without color-mix() keeps the original fixed colours
    * below instead (an invalid value leaves the custom property untouched).
    */
@@ -299,30 +299,6 @@ a {
 }
 .on-teal .slate {
   color: var(--champagne);
-}
-
-/* Printer's crop marks around a piece — the graphic designer's frame. */
-.cropmarks {
-  position: relative;
-}
-.cropmarks::before {
-  --cm: var(--brass);
-  --cl: 14px;
-  content: "";
-  position: absolute;
-  inset: -10px;
-  pointer-events: none;
-  z-index: 2;
-  background:
-    linear-gradient(var(--cm), var(--cm)) 0 0 / var(--cl) 1px no-repeat,
-    linear-gradient(var(--cm), var(--cm)) 0 0 / 1px var(--cl) no-repeat,
-    linear-gradient(var(--cm), var(--cm)) 100% 0 / var(--cl) 1px no-repeat,
-    linear-gradient(var(--cm), var(--cm)) 100% 0 / 1px var(--cl) no-repeat,
-    linear-gradient(var(--cm), var(--cm)) 0 100% / var(--cl) 1px no-repeat,
-    linear-gradient(var(--cm), var(--cm)) 0 100% / 1px var(--cl) no-repeat,
-    linear-gradient(var(--cm), var(--cm)) 100% 100% / var(--cl) 1px no-repeat,
-    linear-gradient(var(--cm), var(--cm)) 100% 100% / 1px var(--cl) no-repeat;
-  opacity: 0.8;
 }
 
 /* Heading block with a vertical slate on desktop (reference pattern). */
