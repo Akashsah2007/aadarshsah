@@ -170,8 +170,8 @@ export function ProjectForm({ initial, hasMedia = false }: { initial: ProjectFor
           <label className="a-check">
             <input type="checkbox" name="collab" defaultChecked={initial.collab} />
             <span>
-              <strong>Part of the gym collaboration</strong>
-              <small>Shown in the filmstrip of the 13-month collaboration.</small>
+              <strong>Gym work</strong>
+              <small>Shown on the gym page only, not in the main portfolio.</small>
             </span>
           </label>
         </div>

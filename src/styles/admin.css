@@ -2595,3 +2595,14 @@
   color: var(--muted);
   font-size: 0.78rem;
 }
+
+/* Long rows (questions and answers) read top to bottom. */
+.a-rows--stacked .a-rows-fields {
+  grid-template-columns: minmax(0, 1fr);
+}
+.a-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+}

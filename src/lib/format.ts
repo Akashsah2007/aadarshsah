@@ -20,6 +20,18 @@ export function ratioOf(w: number, h: number): number | null {
   return w > 0 && h > 0 ? w / h : null;
 }
 
+/**
+ * srcset for a still that has a small version. The versions are limited on their longer side (640 and
+ * 1600 px), so a vertical picture's are narrower than that; browsers need the real widths to choose well.
+ */
+export function stillSrcSet(m: { kind: string; src: string; poster: string; thumb: string; width: number; height: number }): string | undefined {
+  const still = m.poster || (m.kind === "image" ? m.src : "");
+  if (!m.thumb || !still) return undefined;
+  const long = Math.max(m.width, m.height);
+  const widthAt = (max: number) => (long ? Math.round(m.width * Math.min(1, max / long)) : max);
+  return `${m.thumb} ${widthAt(640)}w, ${still} ${widthAt(m.poster ? 1600 : long || 1600)}w`;
+}
+
 export function ratioLabel(w: number, h: number): string {
   const r = ratioOf(w, h);
   if (!r) return "";

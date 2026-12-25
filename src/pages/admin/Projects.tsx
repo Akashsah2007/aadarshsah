@@ -347,7 +347,7 @@ function ProjectRowAdmin({ p, order }: { p: Project; order?: RowOrder }) {
         <span className="a-badges">
           <span className={`a-badge ${p.published ? "a-badge--ok" : ""}`}>{p.published ? "Published" : "Draft"}</span>
           {p.featured && <span className="a-badge a-badge--teal">Featured</span>}
-          {p.collab && <span className="a-badge">Gym collab</span>}
+          {p.collab && <span className="a-badge">Gym</span>}
           {p.isSample && <span className="a-badge a-badge--warn">Sample</span>}
           {!p.cover && <span className="a-badge a-badge--warn">Needs media</span>}
         </span>
@@ -359,7 +359,7 @@ function ProjectRowAdmin({ p, order }: { p: Project; order?: RowOrder }) {
         <div className="a-row-actions">
           {flag("published", p.published, p.published ? "Unpublish" : "Publish", p.published ? "Moved to drafts." : "Published — it's live.", p.published ? <EyeOff /> : <Eye />)}
           {flag("featured", p.featured, p.featured ? "Remove from featured" : "Feature on home page", p.featured ? "No longer featured." : "Featured on the home page.", <Star />, p.featured)}
-          {flag("collab", p.collab, p.collab ? "Remove from gym collaboration" : "Add to gym collaboration", "Updated.", <Users />, p.collab)}
+          {flag("collab", p.collab, p.collab ? "Move back to the main portfolio" : "Move to the gym page", "Updated.", <Users />, p.collab)}
           <Link href={`/admin/projects/${p.id}`} className="a-icon-btn" title="Edit" aria-label="Edit" draggable={false}>
             <Pencil />
           </Link>

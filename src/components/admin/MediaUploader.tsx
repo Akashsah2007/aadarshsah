@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { Check, LoaderCircle, RotateCcw, TriangleAlert, Upload, X } from "lucide-react";
 import type { UploadedMedia } from "@/admin/actions";
 import { toast, trackUpload } from "@/admin/feedback";
-import { ACCEPTED, inspectFile, stripPhotoMetadata, uploadBlob, videosToCloudinary } from "@/lib/upload-client";
+import { ACCEPTED, fitPhotoForCloudinary, goesToCloudinary, inspectFile, setUploadTarget, stripPhotoMetadata, uploadBlob } from "@/lib/upload-client";
+import type { StoragePayload } from "@/lib/payloads";
 import { CLOUDINARY_MAX } from "@/lib/cloudinary";
 import { formatBytes, ratioLabel } from "@/lib/format";
 import { faststart, isHevc, videoCodec } from "@/lib/mp4";
@@ -70,13 +71,16 @@ export function MediaUploader({
       // Photos lose their GPS/camera details before they leave the device.
       let file = await stripPhotoMetadata(job.file);
       // Cloudinary converts every video to web-ready H.264 itself, so only other storage needs the browser-side fixes.
-      const cloud = videosToCloudinary() && file.type.startsWith("video/");
+      const cloud = goesToCloudinary(file.type) && file.type.startsWith("video/");
       if (!cloud && (file.type === "video/mp4" || file.type === "video/quicktime")) file = await prepareVideo(file);
       if (cloud && file.size > CLOUDINARY_MAX.video) {
         throw new Error("Videos can be up to 100 MB. Export it at 1080p (H.264) to make it smaller, or link it from YouTube/Vimeo.");
       }
       if (file.size > maxMb * 1024 * 1024) throw new Error(`Larger than ${maxMb} MB — export a smaller file or link it from YouTube/Vimeo.`);
-      const { used, cap } = await api<{ used: number; cap: number }>("/api/admin/storage");
+      const { used, cap, uploadTo } = await api<StoragePayload>("/api/admin/storage");
+      // Photos switch to Cloudinary as soon as Vercel blocks the Blob store, even if this page was open before.
+      setUploadTarget(uploadTo);
+      if (goesToCloudinary(file.type)) file = await fitPhotoForCloudinary(file);
       if (used + file.size > cap) {
         throw new Error(
           `Not enough storage: ${Math.round(used / 1e6)} of ${Math.round(cap / 1e6)} MB used, this file is ${Math.round(file.size / 1e6)} MB. Delete unused files or use a YouTube/Vimeo link.`

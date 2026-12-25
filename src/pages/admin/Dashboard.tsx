@@ -116,9 +116,9 @@ export default function Dashboard() {
           <small>{data.counts.all} total</small>
         </Link>
         <Link href="/admin/projects" className="a-stat">
-          <span>Collaboration pieces</span>
+          <span>Gym projects</span>
           <strong>{data.collab}</strong>
-          <small>shown in the Experience section</small>
+          <small>shown on the gym page</small>
         </Link>
       </section>
 

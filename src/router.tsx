@@ -7,9 +7,10 @@ import ContactPage from "@/pages/site/Contact";
 import NotFoundPage from "@/pages/site/NotFound";
 import ErrorPage from "@/pages/site/ErrorPage";
 
-/* Category and project pages load on demand, so the home page ships less script. */
+/* Category, project and gym pages load on demand, so the home page ships less script. */
 const CategoryPage = lazy(() => import("@/pages/site/Category"));
 const ProjectPage = lazy(() => import("@/pages/site/Project"));
+const GymPage = lazy(() => import("@/pages/site/Gym"));
 const page = (el: React.ReactNode) => <Suspense fallback={<div className="project-loading" aria-busy="true" />}>{el}</Suspense>;
 
 /* The admin is split into its own bundle — visitors never download it. */
@@ -48,6 +49,7 @@ export const router = createBrowserRouter([
           { path: "work", element: <WorkIndexPage /> },
           { path: "work/:category", element: page(<CategoryPage />) },
           { path: "work/:category/:slug", element: page(<ProjectPage />) },
+          { path: "gym", element: page(<GymPage />) },
           { path: "contact", element: <ContactPage /> },
           // Unknown addresses keep the header, navigation and footer.
           { path: "*", element: <NotFoundPage embedded /> },

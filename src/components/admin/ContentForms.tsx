@@ -57,6 +57,10 @@ interface RowField {
   label: string;
   placeholder?: string;
   multiline?: boolean;
+  /** Text area height. */
+  rows?: number;
+  /** The most the server keeps; typing stops there instead of the text being cut on save. */
+  max?: number;
 }
 
 /* Repeating rows (tools, responsibilities…) serialised into one hidden JSON field. */
@@ -66,12 +70,15 @@ export function RowsEditor({
   initial,
   addLabel,
   max = 12,
+  stacked = false,
 }: {
   name: string;
   fields: RowField[];
   initial: Record<string, string>[];
   addLabel: string;
   max?: number;
+  /** One field under another, for long text. */
+  stacked?: boolean;
 }) {
   const [rows, setRows] = useState<Record<string, string>[]>(() => initial.map((r, i) => ({ ...r, _id: String(i) })));
   const [nextId, setNextId] = useState(initial.length);
@@ -88,7 +95,7 @@ export function RowsEditor({
   const payload = rows.map((r) => Object.fromEntries(fields.map((f) => [f.key, r[f.key] ?? ""])));
 
   return (
-    <div className="a-rows">
+    <div className={`a-rows${stacked ? " a-rows--stacked" : ""}`}>
       <input type="hidden" name={name} value={JSON.stringify(payload)} />
       {rows.map((r, i) => (
         <div key={r._id} className="a-rows-item">
@@ -98,9 +105,9 @@ export function RowsEditor({
               <label key={f.key} className="a-field">
                 <span>{f.label}</span>
                 {f.multiline ? (
-                  <textarea rows={2} value={r[f.key] ?? ""} placeholder={f.placeholder} onChange={(e) => set(r._id, f.key, e.target.value)} />
+                  <textarea rows={f.rows ?? 2} maxLength={f.max} value={r[f.key] ?? ""} placeholder={f.placeholder} onChange={(e) => set(r._id, f.key, e.target.value)} />
                 ) : (
-                  <input value={r[f.key] ?? ""} placeholder={f.placeholder} onChange={(e) => set(r._id, f.key, e.target.value)} />
+                  <input maxLength={f.max} value={r[f.key] ?? ""} placeholder={f.placeholder} onChange={(e) => set(r._id, f.key, e.target.value)} />
                 )}
               </label>
             ))}

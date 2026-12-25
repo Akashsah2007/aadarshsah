@@ -10,6 +10,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
+import { createHash } from "node:crypto";
 
 const PORT = 3900 + Math.floor(Math.random() * 90);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -69,11 +70,29 @@ describe("public site", () => {
   test("pages carry their own title, status and security headers", async () => {
     const home = await fetch(`${BASE}/`);
     assert.equal(home.status, 200);
-    assert.match(home.headers.get("content-security-policy"), /script-src 'self' 'nonce-/);
+    const csp = home.headers.get("content-security-policy");
     assert.equal(home.headers.get("x-content-type-options"), "nosniff");
     const html = await home.text();
-    assert.match(html, /<script nonce="[^"]+">window\.__BOOT__=/);
+    assert.match(html, /<script>window\.__BOOT__=/);
+    // Every inline script on the page is allowed by its own hash, and nothing else inline is.
+    const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
+    assert.equal(inline.length, 2);
+    assert.equal(csp.match(/script-src ([^;]+)/)[1], ["'self'", ...inline].join(" "));
     assert.equal((await fetch(`${BASE}/definitely-missing`)).status, 404);
+  });
+
+  test("a project's page carries its own content, and crawlers may load it", async () => {
+    const site = await (await fetch(`${BASE}/api/site`)).json();
+    const card = site.projects.find((p) => !p.collab);
+    const page = await fetch(BASE + card.href);
+    const html = await page.text();
+    const boot = JSON.parse(html.match(/window\.__BOOT__=(.*?)<\/script>/s)[1]);
+    assert.equal(boot.project.project.slug, card.slug);
+    assert.equal(boot.project.draft, false);
+    assert.equal(JSON.parse((await (await fetch(`${BASE}/`)).text()).match(/window\.__BOOT__=(.*?)<\/script>/s)[1]).project, undefined);
+    assert.match(await (await fetch(`${BASE}/robots.txt`)).text(), /Allow: \/api\/projects\//);
+    const map = await (await fetch(`${BASE}/sitemap.xml`)).text();
+    assert.ok(map.includes(card.href) && map.includes("/contact</loc></url>"));
   });
 
   test("enquiries need a valid, aged form token and real fields", async () => {
@@ -240,6 +259,76 @@ describe("content, media and housekeeping", () => {
     assert.equal((await call("POST", "/api/admin/sections/letter/media", { src: up.url, width: 1, height: 1, alt: "Letter" })).status, 200);
     site = await (await fetch(`${BASE}/api/site`)).json();
     assert.equal(site.slots.letter.src, up.url);
+  });
+
+  test("questions and answers are editable, validated, and reach the page and its search data", async () => {
+    const q = "Do you travel </script> for shoots?";
+    const a = "Yes.\n\nTell me where.";
+    const save = (items, extra = {}) => call("PUT", "/api/admin/content/faq", { label: "FAQ", title: "Ask *me*", lede: "", items: JSON.stringify(items), ...extra });
+    assert.equal((await save([{ q, a }, { q: "", a: "" }])).status, 200);
+    let site = await (await fetch(`${BASE}/api/site`)).json();
+    assert.deepEqual(site.content.faq.items, [{ q, a }]);
+
+    const home = await (await fetch(BASE)).text();
+    const ld = JSON.parse(home.match(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/)[1]);
+    const page = ld["@graph"].find((n) => n["@type"] === "FAQPage");
+    assert.equal(page.mainEntity[0].name, q);
+    assert.equal(page.mainEntity[0].acceptedAnswer.text, a);
+
+    // A half-filled row is refused by name, and nothing is lost.
+    const bad = await save([{ q: "No answer yet", a: "" }]);
+    assert.equal(bad.status, 400);
+    assert.match((await bad.json()).message, /No answer yet/);
+    assert.equal((await save(Array.from({ length: 31 }, (_, i) => ({ q: `Q${i}`, a: "A" })))).status, 400);
+    site = await (await fetch(`${BASE}/api/site`)).json();
+    assert.equal(site.content.faq.items.length, 1);
+
+    // Thirty long answers are more than any single-field limit, and must all survive.
+    const long = Array.from({ length: 30 }, (_, i) => ({ q: `Question ${i}`, a: "x".repeat(2000) }));
+    assert.equal((await save(long)).status, 200);
+    site = await (await fetch(`${BASE}/api/site`)).json();
+    assert.equal(site.content.faq.items.length, 30);
+
+    // No questions: no section and no search data.
+    assert.equal((await save([])).status, 200);
+    assert.ok(!(await (await fetch(BASE)).text()).includes("FAQPage"));
+  });
+
+  test("the gym has a page of its own, with its own text and only its own projects", async () => {
+    const exp = {
+      title: "13 months",
+      description: "Filming at the gym.",
+      months: 13,
+      organisation: "Iron Hall",
+      responsibilities: JSON.stringify([{ title: "Filming", text: "" }]),
+      navLabel: "Iron",
+      workTitle: "Made at *Iron Hall*",
+      story: "How it began.",
+      highlights: JSON.stringify([{ title: "Open day", text: "Covered live." }]),
+    };
+    assert.equal((await call("PUT", "/api/admin/content/experience", exp)).status, 200);
+    const { experience } = (await (await fetch(`${BASE}/api/site`)).json()).content;
+    assert.equal(experience.story, "How it began.");
+    assert.deepEqual(experience.highlights, [{ title: "Open day", text: "Covered live." }]);
+
+    // Move one published project to the gym page and back.
+    const p = (await (await call("GET", "/api/admin/projects")).json()).find((x) => x.published && !x.collab && x.media?.length !== 0);
+    const flag = (collab) => call("POST", `/api/admin/projects/${p.id}/flag`, { flag: "collab", value: collab });
+    assert.equal((await flag(true)).status, 200);
+    const href = `/work/${p.category}/${p.slug}`;
+    const res = await fetch(`${BASE}/gym`);
+    assert.equal(res.status, 200);
+    const gym = await res.text();
+    assert.match(gym, /<title>Iron Hall/);
+    assert.ok(gym.includes("How it began.") && gym.includes("Open day") && gym.includes(`href="${href}"`));
+    // The site data on every page names all projects, so look at the readable page only.
+    const readable = async (path) => (await (await fetch(BASE + path)).text()).match(/<div id="root">([\s\S]*?)<script/)[1];
+    assert.ok(!(await readable("/work")).includes(href));
+    assert.match(await readable(href), /href="\/gym"/);
+    assert.match(await (await fetch(`${BASE}/sitemap.xml`)).text(), /\/gym<\/loc>/);
+    assert.equal((await fetch(`${BASE}/gym/other`)).status, 404);
+    assert.equal((await flag(false)).status, 200);
+    assert.ok((await readable("/work")).includes(href));
   });
 
   test("content saves keep history and can be reverted (keeping current media)", async () => {

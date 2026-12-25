@@ -3,9 +3,9 @@ import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { ProjectCardData } from "@/lib/cards";
 import { CATEGORIES, SHORT_LABELS, type CategorySlug } from "@/lib/categories";
-import { ratioOf } from "@/lib/format";
+import { formatDuration, ratioLabel, ratioOf } from "@/lib/format";
 import { WorkLoop } from "@/components/media/WorkLoop";
-import { MediaBadges, MediaThumb } from "@/components/media/Media";
+import { MediaThumb } from "@/components/media/Media";
 import { Slate } from "@/components/site/Slate";
 import { Accent } from "@/components/site/Accent";
 import type { SiteCopy } from "@/lib/content-types";
@@ -67,6 +67,8 @@ export function SelectedWork({ projects, copy }: { projects: ProjectCardData[]; 
 
 function FeaturedProject({ project }: { project: ProjectCardData }) {
   const [r, setR] = useState(() => (project.cover && ratioOf(project.cover.width, project.cover.height)) || 16 / 9);
+  // The video's or photo's shape and length, e.g. "9:16 · 0:45" (length isn't known for YouTube links).
+  const format = project.cover ? [ratioLabel(project.cover.width, project.cover.height), formatDuration(project.cover.duration)].filter(Boolean).join(" · ") : "";
   return (
     <article className="feature cropmarks" style={{ "--r": r } as React.CSSProperties} data-reveal>
       <Link href={project.href} className="feature-media" aria-label={`Open ${project.title}`} tabIndex={-1}>
@@ -100,12 +102,10 @@ function FeaturedProject({ project }: { project: ProjectCardData }) {
               <dd>{project.software.join(", ")}</dd>
             </div>
           )}
-          {project.cover && (
+          {format && (
             <div>
               <dt>Format</dt>
-              <dd>
-                <MediaBadges media={project.cover} />
-              </dd>
+              <dd>{format}</dd>
             </div>
           )}
         </dl>

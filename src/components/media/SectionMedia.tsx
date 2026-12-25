@@ -1,6 +1,7 @@
 import { useRef, type SyntheticEvent } from "react";
 import type { MediaLite } from "./Media";
 import { MediaPlayer, MissingMedia } from "./Media";
+import { stillSrcSet } from "@/lib/format";
 import { useAutoplay } from "./useAutoplay";
 import { useRetry } from "./useRetry";
 
@@ -45,7 +46,7 @@ export function SectionMedia({
       key={attempt}
       className="section-media"
       src={still}
-      srcSet={media.thumb ? `${media.thumb} 640w, ${still} ${Math.min(1600, Math.max(media.width, media.height) || 1600)}w` : undefined}
+      srcSet={stillSrcSet(media)}
       sizes={media.thumb ? "(max-width: 45rem) 90vw, 50vw" : undefined}
       alt={media.alt}
       loading={priority ? "eager" : "lazy"}

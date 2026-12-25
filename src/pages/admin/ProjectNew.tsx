@@ -17,7 +17,7 @@ export default function ProjectNew() {
           <Link href="/admin/projects" className="a-back">
             <ArrowLeft /> Projects
           </Link>
-          <h1>New project</h1>
+          <h1>{params.get("gym") === "1" ? "New gym project" : "New project"}</h1>
         </div>
       </header>
       <div className="a-card">
@@ -36,7 +36,7 @@ export default function ProjectNew() {
             link: "",
             featured: false,
             published: false,
-            collab: false,
+            collab: params.get("gym") === "1",
             sortOrder: 0,
           }}
         />

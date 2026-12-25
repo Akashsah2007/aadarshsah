@@ -1,6 +1,6 @@
 import path from "node:path";
 import fs from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { CLOUDINARY_VIDEO } from "@/lib/cloudinary";
 
 /*
@@ -55,9 +55,35 @@ export function uploadPathFromUrl(url: string): string | null {
 export const useBlob = !!process.env.BLOB_READ_WRITE_TOKEN;
 
 /*
+ * Vercel blocks a whole Blob store (uploads and every public file) when it passes its plan's limits.
+ * The store then answers 403 to any address, even one that doesn't exist, so one tiny request tells.
+ */
+const BLOB_HOST = (() => {
+  const id = (process.env.BLOB_READ_WRITE_TOKEN ?? "").match(/^vercel_blob_rw_([A-Za-z0-9]+)_/)?.[1];
+  return id ? `https://${id.toLowerCase()}.public.blob.vercel-storage.com` : null;
+})();
+let blobCheck: { at: number; blocked: Promise<boolean> } | undefined;
+export function blobBlocked(): Promise<boolean> {
+  if (!BLOB_HOST) return Promise.resolve(false);
+  if (!blobCheck || Date.now() - blobCheck.at > 5 * 60_000) {
+    blobCheck = {
+      at: Date.now(),
+      blocked: fetch(`${BLOB_HOST}/media/status-check`, { method: "HEAD", signal: AbortSignal.timeout(5000) }).then(
+        (r) => r.status === 403,
+        () => {
+          blobCheck = undefined; // no answer says nothing about the store: ask again next time
+          return false;
+        }
+      ),
+    };
+  }
+  return blobCheck.blocked;
+}
+
+/*
  * With CLOUDINARY_URL set (cloudinary://key:secret@cloud, from the Cloudinary dashboard), video uploads
  * go from the browser straight to Cloudinary, which turns them into small web-ready H.264 and serves
- * them from a global CDN. Photos stay in Blob or on disk.
+ * them from a global CDN. Photos go to Blob or disk, and to Cloudinary while Blob is blocked or not set up on Vercel.
  */
 const cloudinary = (() => {
   const m = (process.env.CLOUDINARY_URL ?? "").trim().match(/^cloudinary:\/\/([^:]+):([^@]+)@([\w-]+)/);
@@ -65,6 +91,14 @@ const cloudinary = (() => {
 })();
 export const useCloudinary = !!cloudinary;
 export const CLOUDINARY_FOLDER = "visuals-by-addy";
+
+export type PhotoTarget = "server" | "blob" | "cloudinary";
+/** Where a photo uploaded now should go. "blocked" means there's nowhere: Blob is blocked and there's no Cloudinary. */
+export async function photoTarget(): Promise<PhotoTarget | "blocked"> {
+  if (!useBlob) return process.env.VERCEL && useCloudinary ? "cloudinary" : "server";
+  if (!(await blobBlocked())) return "blob";
+  return useCloudinary ? "cloudinary" : "blocked";
+}
 
 const BLOB_URL_RE = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/media\/[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp|gif|avif|mp4|webm|mov)$/i;
 
@@ -96,17 +130,23 @@ const cloudinaryAdmin = (path: string, init: RequestInit = {}) =>
     headers: { ...init.headers, Authorization: `Basic ${Buffer.from(`${cloudinary!.key}:${cloudinary!.secret}`).toString("base64")}` },
   });
 
-/** Signed fields for one browser video upload straight to Cloudinary (valid for about an hour). */
-export function cloudinaryUploadForm(): { uploadUrl: string; fields: Record<string, string> } {
+/** Signed fields for one browser upload straight to Cloudinary (valid for about an hour). */
+export function cloudinaryUploadForm(kind: "image" | "video"): { uploadUrl: string; fields: Record<string, string> } {
   const params: Record<string, string | number> = {
-    folder: CLOUDINARY_FOLDER,
+    // The full id rather than a folder: accounts differ in whether a folder becomes part of the file's address.
+    public_id: `${CLOUDINARY_FOLDER}/${Date.now().toString(36)}-${randomBytes(6).toString("hex")}`,
     timestamp: Math.floor(Date.now() / 1000),
-    // Cloudinary's free plan only converts large videos ahead of time, so the versions the site shows are requested at upload.
-    eager: `${CLOUDINARY_VIDEO.play}/mp4|${CLOUDINARY_VIDEO.poster}/jpg|${CLOUDINARY_VIDEO.thumb}/jpg`,
-    eager_async: "true",
+    ...(kind === "video"
+      ? {
+          // Cloudinary's free plan only converts large videos ahead of time, so the versions the site shows are requested at upload.
+          eager: `${CLOUDINARY_VIDEO.play}/mp4|${CLOUDINARY_VIDEO.poster}/jpg|${CLOUDINARY_VIDEO.thumb}/jpg`,
+          eager_async: "true",
+        }
+      : // Cloudinary checks the file's contents against this list (no SVG, PDF…).
+        { allowed_formats: "jpg,png,webp,gif,avif" }),
   };
   const fields = Object.fromEntries(Object.entries({ ...params, api_key: cloudinary!.key, signature: cloudinarySign(params) }).map(([k, v]) => [k, String(v)]));
-  return { uploadUrl: `https://api.cloudinary.com/v1_1/${cloudinary!.cloud}/video/upload`, fields };
+  return { uploadUrl: `https://api.cloudinary.com/v1_1/${cloudinary!.cloud}/${kind}/upload`, fields };
 }
 
 /** Is this one of our stored uploads (local file, Blob or Cloudinary), and does it exist? */
@@ -164,13 +204,21 @@ export async function removeMediaFile(url: string) {
  */
 export const STORAGE_CAP_BYTES = (Number(process.env.STORAGE_CAP_MB) || 980) * 1000 * 1000;
 
-/** Photos (Blob or disk) and videos (Cloudinary) together count toward the cap. */
+// Listing a Blob store counts toward its monthly limits, and one upload asks several times: remember the answer for a minute.
+let blobTotal: { at: number; bytes: number } | undefined;
+async function storedBytes(): Promise<number> {
+  if (useBlob && blobTotal && Date.now() - blobTotal.at < 60_000) return blobTotal.bytes;
+  // Nothing more goes into a blocked store, so what's in it doesn't use up room for new uploads.
+  if (useBlob && (await blobBlocked())) return 0;
+  const bytes = (await listStoredMedia()).reduce((sum, f) => sum + f.size, 0);
+  if (useBlob) blobTotal = { at: Date.now(), bytes };
+  return bytes;
+}
+
+/** Everything in the storage that takes new uploads (Blob or disk, plus Cloudinary) counts toward the cap. */
 export async function storageUsage(): Promise<{ used: number; cap: number }> {
   const [photos, videos] = await Promise.all([
-    listStoredMedia().then(
-      (files) => files.reduce((sum, f) => sum + f.size, 0),
-      () => 0
-    ),
+    storedBytes().catch(() => 0),
     // Cloudinary reports its own total; no need to list every file.
     cloudinary
       ? cloudinaryAdmin("/usage")

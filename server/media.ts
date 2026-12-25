@@ -1,5 +1,5 @@
 import { all, get, run, transaction } from "./db";
-import { cloudinaryAsset, isBlobUrl, listStoredMedia, removeMediaFile, uploadPathFromUrl } from "./storage";
+import { cloudinaryAsset, isBlobUrl, listStoredMedia, removeMediaFile, uploadPathFromUrl, useBlob } from "./storage";
 import type { Media, MediaKind, MediaSlot } from "@/lib/types";
 
 export type { Media, MediaKind, MediaSlot };
@@ -213,6 +213,8 @@ const inUse = async (url: string) => !!(await get("SELECT 1 FROM media WHERE src
  * than a day is removed (by the maintenance job).
  */
 export async function sweepOrphanUploads(maxAgeMs = 24 * 3600_000): Promise<number> {
+  // Files in Vercel Blob are never deleted automatically (see removeMediaFile), so there's nothing to look for.
+  if (useBlob) return 0;
   let removed = 0;
   const cutoff = Date.now() - maxAgeMs;
   for (const f of await listStoredMedia()) {
@@ -237,6 +239,51 @@ export interface ParsedEmbed {
   poster: string;
   width: number;
   height: number;
+}
+
+/*
+ * YouTube's standard thumbnail is 4:3, so films get black bars and vertical videos shrink to a strip.
+ * Vertical videos also have one in their own shape ("oardefault"), and most others a sharp 16:9 one.
+ * Returns null when neither exists (or YouTube can't be reached); the standard one always does.
+ */
+export async function youtubeStill(id: string): Promise<{ poster: string; vertical: boolean } | null> {
+  const still = async (name: string) => {
+    const url = `https://i.ytimg.com/vi/${id}/${name}.jpg`;
+    const res = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(4000) }).catch(() => null);
+    return res?.ok ? url : null;
+  };
+  const [own, wide] = await Promise.all([still("oardefault"), still("maxresdefault")]);
+  if (own) return { poster: own, vertical: true };
+  return wide ? { poster: wide, vertical: false } : null;
+}
+
+/** An embed with its best thumbnail and, for vertical YouTube videos pasted as an ordinary link, its real shape. */
+export async function resolveEmbed(input: string): Promise<ParsedEmbed | null> {
+  const parsed = parseEmbedUrl(input);
+  const id = parsed?.src.match(YT_EMBED)?.[1];
+  const best = id ? await youtubeStill(id) : null;
+  if (!parsed || !best) return parsed;
+  return { ...parsed, poster: best.poster, ...(best.vertical && { width: 1080, height: 1920 }) };
+}
+
+const YT_EMBED = /^https:\/\/www\.youtube-nocookie\.com\/embed\/([A-Za-z0-9_-]+)$/;
+
+/** Gives YouTube links added before resolveEmbed() the same treatment. A shape picked by hand is kept. */
+export async function upgradeEmbedStills(): Promise<number> {
+  const rows = await all<{ id: number; src: string; width: number; height: number }>(
+    "SELECT id, src, width, height FROM media WHERE kind = 'embed' AND poster LIKE 'https://i.ytimg.com/%/hqdefault.jpg' AND deleted_at IS NULL LIMIT 50"
+  );
+  const changed = await Promise.all(
+    rows.map(async (r) => {
+      const id = r.src.match(YT_EMBED)?.[1];
+      const best = id ? await youtubeStill(id) : null;
+      if (!best) return 0;
+      const assumed = r.width === 1920 && r.height === 1080;
+      const [w, h] = best.vertical && assumed ? [1080, 1920] : [r.width, r.height];
+      return (await run("UPDATE media SET poster = ?, width = ?, height = ? WHERE id = ?", best.poster, w, h, r.id)).changes;
+    })
+  );
+  return changed.reduce((n, c) => n + c, 0);
 }
 
 export function parseEmbedUrl(input: string): ParsedEmbed | null {

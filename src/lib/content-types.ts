@@ -32,7 +32,7 @@ export interface Profile {
   intro: string;
   description: string;
   location: string;
-  /** Photo or looping video shown in the hero viewfinder. */
+  /** The owner's photo at the top of the home page. */
   portraitId: number | null;
 }
 
@@ -47,6 +47,7 @@ export interface Responsibility {
   text: string;
 }
 
+/** The gym collaboration: a short section on the home page, and a page of its own at /gym. */
 export interface Experience {
   title: string;
   description: string;
@@ -62,6 +63,27 @@ export interface Experience {
   letterId: number | null;
   /** One line under the letter, e.g. who wrote it. */
   letterCaption: string;
+  /** What the menu calls the gym page. */
+  navLabel: string;
+  /** Heading above the gym projects on the gym page. */
+  workTitle: string;
+  /** Longer text that appears only on the gym page. */
+  story: string;
+  /** Results or moments worth pointing out, only on the gym page. Hidden while empty. */
+  highlights: Responsibility[];
+}
+
+export interface FaqItem {
+  q: string;
+  a: string;
+}
+
+/** Questions and answers, on the home and contact pages. Hidden while there are no questions. */
+export interface Faq {
+  label: string;
+  title: string;
+  lede: string;
+  items: FaqItem[];
 }
 
 export interface Social {
@@ -163,6 +185,7 @@ export interface SiteContent {
   services: Services;
   tools: Tool[];
   showreel: Showreel;
+  faq: Faq;
   copy: SiteCopy;
   theme: Theme;
 }

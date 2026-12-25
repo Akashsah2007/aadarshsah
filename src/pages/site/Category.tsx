@@ -5,6 +5,7 @@ import { CATEGORIES, getCategory } from "@/lib/categories";
 import { usePageMeta, useSite } from "@/site/SiteData";
 import { categoryDescription } from "@/lib/seo";
 import { portfolioOnly } from "@/lib/cards";
+import { GYM_PATH, gymName } from "@/lib/gym";
 import { SectionMedia } from "@/components/media/SectionMedia";
 import { DisciplineMotif } from "@/components/graphics/Motifs";
 import { ProjectRow } from "@/components/work/ProjectRow";
@@ -21,6 +22,7 @@ export default function CategoryPage() {
   const { copy } = content;
   const media = slots.disciplines[c.slug] ?? null;
   const projects = portfolioOnly(all).filter((p) => p.category === c.slug);
+  const atGym = all.filter((p) => p.collab && p.category === c.slug).length;
 
   return (
     <>
@@ -33,7 +35,7 @@ export default function CategoryPage() {
               <span aria-current="page">{c.label}</span>
             </nav>
             <p className="meta cat-count">
-              Discipline {c.index} / 04 · {projects.length} project{projects.length === 1 ? "" : "s"}
+              Discipline {c.index} / 04{projects.length > 0 && ` · ${projects.length} project${projects.length === 1 ? "" : "s"}`}
             </p>
             <h1 className="page-title t-display">{d?.title ?? c.label}</h1>
             {d && (
@@ -71,6 +73,16 @@ export default function CategoryPage() {
         <div className="container">
           {projects.length ? (
             projects.map((p, i) => <ProjectRow key={p.id} project={p} index={i} />)
+          ) : atGym ? (
+            <div className="empty-state">
+              <p className="h-project">
+                {atGym} {c.label.toLowerCase()} project{atGym === 1 ? "" : "s"} for {gymName(content.experience)}
+              </p>
+              <p className="body-muted">The gym work has a page of its own.</p>
+              <Link href={GYM_PATH} className="link-arrow">
+                See the gym work <ArrowRight />
+              </Link>
+            </div>
           ) : (
             <div className="empty-state">
               <p className="h-project">New {c.label.toLowerCase()} work is in the edit.</p>

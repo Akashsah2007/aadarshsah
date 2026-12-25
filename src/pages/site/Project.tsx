@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import Link from "@/components/Link";
 import { getCategory } from "@/lib/categories";
 import { liteOf, projectHref, type ProjectCardData } from "@/lib/cards";
+import { GYM_PATH } from "@/lib/gym";
 import { orientation, paragraphs, ratioOf } from "@/lib/format";
 import type { ProjectPayload } from "@/lib/payloads";
 import type { MediaLite } from "@/lib/types";
@@ -16,7 +17,11 @@ import NotFoundPage from "./NotFound";
 export default function ProjectPage() {
   const { category = "", slug = "" } = useParams();
   const { content, projects } = useSite();
-  const { data, error, loading } = useApi<ProjectPayload>(`/api/projects/${encodeURIComponent(slug)}`);
+  // Opened directly, the page already carries its project; coming from another page, it's fetched.
+  const booted = window.__BOOT__?.project;
+  const ready = booted?.project.slug === slug ? booted : undefined;
+  const fetched = useApi<ProjectPayload>(ready ? null : `/api/projects/${encodeURIComponent(slug)}`);
+  const data = ready ?? fetched.data;
   const project = data?.project;
   // The card from the page's boot data lets the header and poster appear instantly while the rest loads.
   const card = projects.find((p) => p.slug === slug);
@@ -27,8 +32,8 @@ export default function ProjectPage() {
     shown && shownCategory ? projectDescription(shown.title, shownCategory.label, content.profile.name, shown.summary) : undefined
   );
 
-  if (loading) return card ? <ProjectSkeleton card={card} /> : <div className="project-loading" aria-busy="true" />;
-  if (error || !project) return <NotFoundPage embedded />;
+  if (!ready && fetched.loading) return card ? <ProjectSkeleton card={card} gymLabel={content.experience.navLabel} /> : <div className="project-loading" aria-busy="true" />;
+  if (!data || !project) return <NotFoundPage embedded />;
   if (project.category !== category) return <Navigate to={projectHref(project)} replace />;
 
   const c = getCategory(project.category)!;
@@ -59,9 +64,7 @@ export default function ProjectPage() {
     <article className={`project${split ? " project--split" : ""}`}>
       <header className="container project-head">
         <nav className="crumbs" aria-label="Breadcrumb">
-          <Link href="/work">Work</Link>
-          <span aria-hidden="true">/</span>
-          <Link href={`/work/${c.slug}`}>{c.label}</Link>
+          <Trail collab={project.collab} category={c} gymLabel={content.experience.navLabel} />
           <span aria-hidden="true">/</span>
           <span aria-current="page">{project.title}</span>
         </nav>
@@ -155,8 +158,8 @@ export default function ProjectPage() {
       )}
 
       <p className="container project-back">
-        <Link href={`/work/${c.slug}`} className="link-arrow">
-          <ArrowLeft aria-hidden="true" /> All {c.label.toLowerCase()}
+        <Link href={project.collab ? GYM_PATH : `/work/${c.slug}`} className="link-arrow">
+          <ArrowLeft aria-hidden="true" /> {project.collab ? "All gym work" : `All ${c.label.toLowerCase()}`}
         </Link>
       </p>
       {(prev || next) && (
@@ -198,6 +201,18 @@ export default function ProjectPage() {
   );
 }
 
+/* Where a piece belongs: the gym page, or the portfolio and its discipline. */
+function Trail({ collab, category, gymLabel }: { collab: boolean; category: { slug: string; label: string }; gymLabel: string }) {
+  if (collab) return <Link href={GYM_PATH}>{gymLabel}</Link>;
+  return (
+    <>
+      <Link href="/work">Work</Link>
+      <span aria-hidden="true">/</span>
+      <Link href={`/work/${category.slug}`}>{category.label}</Link>
+    </>
+  );
+}
+
 function Specs({ meta, className }: { meta: [string, string][]; className: string }) {
   return (
     <dl className={`project-meta ${className}`}>
@@ -223,7 +238,7 @@ function NavThumb({ card }: { card: ProjectCardData }) {
 }
 
 /* Shown for the moment it takes to load a project: the real title and poster, the rest as placeholders. */
-function ProjectSkeleton({ card }: { card: ProjectCardData }) {
+function ProjectSkeleton({ card, gymLabel }: { card: ProjectCardData; gymLabel: string }) {
   const c = getCategory(card.category)!;
   const still = card.cover?.poster || (card.cover?.kind === "image" ? card.cover.src : "");
   const r = card.cover ? ratioOf(card.cover.width, card.cover.height) : null;
@@ -231,9 +246,7 @@ function ProjectSkeleton({ card }: { card: ProjectCardData }) {
     <article className="project project--loading" aria-busy="true">
       <header className="container project-head">
         <nav className="crumbs" aria-label="Breadcrumb">
-          <Link href="/work">Work</Link>
-          <span aria-hidden="true">/</span>
-          <Link href={`/work/${c.slug}`}>{c.label}</Link>
+          <Trail collab={card.collab} category={c} gymLabel={gymLabel} />
         </nav>
         <div className="project-head-grid">
           <div className="project-head-main">

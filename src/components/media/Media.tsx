@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ImageOff, Play } from "lucide-react";
 import type { MediaLite } from "@/lib/types";
-import { formatDuration, ratioOf } from "@/lib/format";
+import { formatDuration, ratioOf, stillSrcSet } from "@/lib/format";
 import { reducedMotion, useAutoplay } from "./useAutoplay";
 import { useRetry } from "./useRetry";
 
@@ -114,7 +114,7 @@ export function MediaThumb({
           onError={retry}
           src={media.thumb || still}
           // Phones and small grid cells take the ~640px thumbnail; large screens the full preview.
-          srcSet={media.thumb ? `${media.thumb} 640w, ${still} ${Math.min(1600, Math.max(media.width, media.height) || 1600)}w` : undefined}
+          srcSet={stillSrcSet(media)}
           sizes={media.thumb ? "(max-width: 45rem) 50vw, 33vw" : undefined}
           alt={media.alt}
           loading={priority ? "eager" : "lazy"}
@@ -218,7 +218,7 @@ export function MediaPlayer({
             key={attempt}
             // The ~1600px compressed preview looks the same on screen; "View full size" still opens the original.
             src={media.poster || media.src}
-            srcSet={media.thumb ? `${media.thumb} 640w, ${media.poster || media.src} ${Math.min(1600, Math.max(media.width, media.height) || 1600)}w` : undefined}
+            srcSet={stillSrcSet(media)}
             sizes={media.thumb ? "(max-width: 45rem) 100vw, 70vw" : undefined}
             alt={media.alt}
             decoding="async"

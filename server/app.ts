@@ -1,17 +1,20 @@
-import { randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { CATEGORIES } from "@/lib/categories";
+import { GYM_PATH } from "@/lib/gym";
 import { projectHref } from "@/lib/cards";
+import { stillSrcSet } from "@/lib/format";
 import { adminApi } from "./admin-api";
 import { isAdmin } from "./auth";
+import { publicCache, purgeAfter } from "./cdn";
 import { get } from "./db";
 import { runMaintenance } from "./maintenance";
 import { handleUpload, serveMedia } from "./media-routes";
 import { listProjects } from "./projects";
 import { publicApi } from "./public-api";
 import type { SitePayload } from "@/lib/payloads";
-import { buildSitePayload, esc, metaFor, type PageMeta } from "./site";
+import { buildSitePayload, esc, metaFor, projectPayloadFor, type PageMeta } from "./site";
 import { MAX_UPLOAD_BYTES, storageUsage, UPLOAD_TYPES } from "./storage";
 
 /*
@@ -41,19 +44,26 @@ export function configProblems(isProd: boolean): string[] {
     // in the database (server/db.ts → appSecret), and the dashboard checklist suggests setting one.
     !process.env.ADMIN_PASSWORD && "ADMIN_PASSWORD is not set",
     process.env.ADMIN_PASSWORD === "choose-a-long-password" && "ADMIN_PASSWORD is still the example value",
-    // Vercel functions have no lasting disk: the database and uploads must live in Turso and Blob.
+    // Vercel functions have no lasting disk: the database must live in Turso, and uploads in Blob or Cloudinary.
     process.env.VERCEL && !process.env.TURSO_DATABASE_URL && "TURSO_DATABASE_URL is not set (add Turso from the Vercel Marketplace)",
-    process.env.VERCEL && !process.env.BLOB_READ_WRITE_TOKEN && "BLOB_READ_WRITE_TOKEN is not set (connect a Blob store)",
+    process.env.VERCEL && !process.env.BLOB_READ_WRITE_TOKEN && !process.env.CLOUDINARY_URL && "BLOB_READ_WRITE_TOKEN is not set (connect a Blob store, or set CLOUDINARY_URL)",
   ].filter((x): x is string => !!x);
 }
 
-/* Content-Security-Policy for pages (production only — Vite's dev client injects inline scripts). */
-function contentSecurityPolicy(nonce: string): string {
+const inlineScripts = (html: string) => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+
+/*
+ * Content-Security-Policy for pages (production only — Vite's dev client injects inline scripts).
+ * The page's own inline scripts are allowed by their hash rather than a per-request nonce, so a
+ * page can be cached. Only scripts this server wrote are passed in, never ones found in content.
+ */
+function contentSecurityPolicy(scripts: string[]): string {
+  const hashes = scripts.map((s) => `'sha256-${createHash("sha256").update(s).digest("base64")}'`).join(" ");
   // Uploads live in Vercel Blob and/or Cloudinary.
   const media = "https://*.public.blob.vercel-storage.com https://res.cloudinary.com";
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}'`,
+    `script-src 'self' ${hashes}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: https://i.ytimg.com ${media}`,
     `media-src 'self' blob: ${media}`,
@@ -153,6 +163,7 @@ export function createApp(opts: AppOptions): Express {
   // A short activity log of everything that changes content (never bodies or passwords).
   app.use("/api/admin", (req, res, next) => {
     if (req.method === "GET") return next();
+    purgeAfter(req, res);
     const started = Date.now();
     res.on("finish", () => {
       if (req.path === "/login" && res.statusCode === 200) console.log(`[admin] signed in from ${req.ip}`);
@@ -244,13 +255,16 @@ export function createApp(opts: AppOptions): Express {
   /* ---------- Robots & sitemap ---------- */
 
   app.get("/robots.txt", (req, res) => {
-    res.type("text/plain").send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`);
+    publicCache(res);
+    // Crawlers that run the app may read the public content it loads; everything else under /api stays out.
+    res.type("text/plain").send(`User-agent: *\nAllow: /\nAllow: /api/projects/\nAllow: /api/site\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`);
   });
 
   app.get("/sitemap.xml", async (req, res) => {
     const base = baseUrl(req);
     const projects = await listProjects({ publishedOnly: true });
-    const latest = projects.map((p) => p.updatedAt.slice(0, 10)).sort().at(-1);
+    const newest = (ps: typeof projects) => ps.map((p) => p.updatedAt.slice(0, 10)).sort().at(-1);
+    const latest = newest(projects);
     const lastmod = (d?: string) => (d ? `<lastmod>${d}</lastmod>` : "");
     const image = (src: string) => (src ? `<image:image><image:loc>${esc(/^https?:\/\//.test(src) ? src : base + src)}</image:loc></image:image>` : "");
     const cover = (p: (typeof projects)[number]) => p.cover?.poster || (p.cover?.kind === "image" ? p.cover.src : "");
@@ -265,9 +279,14 @@ export function createApp(opts: AppOptions): Express {
     };
     const urls = [
       `<url><loc>${base}/</loc>${lastmod(latest)}<priority>1.0</priority></url>`,
-      ...["/work", "/contact", ...CATEGORIES.map((c) => `/work/${c.slug}`)].map((p) => `<url><loc>${base}${p}</loc>${lastmod(latest)}</url>`),
+      `<url><loc>${base}/work</loc>${lastmod(latest)}</url>`,
+      // Each list's date is its own newest piece: search engines ignore dates that change on every page at once.
+      ...CATEGORIES.map((c) => `<url><loc>${base}/work/${c.slug}</loc>${lastmod(newest(projects.filter((p) => p.category === c.slug && !p.collab)))}</url>`),
+      `<url><loc>${base}${GYM_PATH}</loc>${lastmod(newest(projects.filter((p) => p.collab)))}</url>`,
+      `<url><loc>${base}/contact</loc></url>`,
       ...projects.map((p) => `<url><loc>${base}${esc(projectHref(p))}</loc>${lastmod(p.updatedAt.slice(0, 10))}${image(cover(p))}${video(p)}</url>`),
     ];
+    publicCache(res);
     res
       .type("application/xml")
       .send(
@@ -295,6 +314,7 @@ export function createApp(opts: AppOptions): Express {
       `<meta property="og:title" content="${esc(meta.title)}" />`,
       `<meta property="og:description" content="${esc(meta.description)}" />`,
       `<meta property="og:image" content="${esc(image)}" />`,
+      ...(meta.image ? [] : [`<meta property="og:image:width" content="1200" />`, `<meta property="og:image:height" content="630" />`]),
       `<meta property="og:image:alt" content="${esc(imageAlt)}" />`,
       `<meta name="twitter:card" content="summary_large_image" />`,
       `<meta name="twitter:title" content="${esc(meta.title)}" />`,
@@ -307,12 +327,13 @@ export function createApp(opts: AppOptions): Express {
       // Open the connection to the media host while the page is still arriving.
       const media = [...Object.values(payload.slots), ...payload.projects.map((p) => p.cover)].flatMap((m) => (m && "src" in m ? [m.poster || m.src] : []));
       const origins = [...new Set(media.filter((u) => /^https:\/\//.test(u)).map((u) => new URL(u).origin))].slice(0, 2);
-      for (const o of origins) tags.push(`<link rel="preconnect" href="${esc(o)}" crossorigin />`);
+      for (const o of origins) tags.push(`<link rel="preconnect" href="${esc(o)}" />`);
       // The hero photo is the largest thing on the first screen: fetch it first, the same file the page will pick.
       const hero = payload.slots.hero;
       if (req.path === "/" && hero?.kind === "image") {
         const still = hero.poster || hero.src;
-        const set = hero.thumb ? ` imagesrcset="${esc(`${hero.thumb} 640w, ${still} ${Math.min(1600, Math.max(hero.width, hero.height) || 1600)}w`)}" imagesizes="(max-width: 45rem) 90vw, 50vw"` : "";
+        const srcset = stillSrcSet(hero);
+        const set = srcset ? ` imagesrcset="${esc(srcset)}" imagesizes="(max-width: 45rem) 90vw, 50vw"` : "";
         tags.push(`<link rel="preload" as="image" href="${esc(still)}"${set} fetchpriority="high" />`);
       }
     }
@@ -337,21 +358,28 @@ export function createApp(opts: AppOptions): Express {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
     try {
       const template = await opts.template(req);
-      const meta = await metaFor(req.path, baseUrl(req));
-      const nonce = randomBytes(16).toString("base64");
-      const n = isProd ? ` nonce="${nonce}"` : "";
       const isAdminPath = req.path.startsWith("/admin");
-      // The public site's content travels inside the page, so the first screen needs no extra request.
-      const payload = isAdminPath ? null : await buildSitePayload();
-      const boot = payload ? `<script${n}>window.__BOOT__=${safeJson(payload)}</script>` : "";
+      // The public site's content travels inside the page (with the project, on a project's page),
+      // so the first screen needs no extra request.
+      const [meta, site, project] = await Promise.all([
+        metaFor(req.path, baseUrl(req)),
+        isAdminPath ? null : buildSitePayload(),
+        isAdminPath ? null : projectPayloadFor(req.path),
+      ]);
+      const payload = site && project ? { ...site, project } : site;
+      const bootScript = payload ? `window.__BOOT__=${safeJson(payload)}` : "";
+      const boot = bootScript ? `<script>${bootScript}</script>` : "";
       // Function replacers: the content is the owner's text, where "$&" or "$'" would otherwise be special.
       const html = template
         .replace("<!--app-head-->", () => headTags(meta, req, payload))
         .replace("<!--app-boot-->", () => boot)
-        .replace('<div id="root"></div>', () => `<div id="root">${meta.body ?? ""}</div>`)
-        .replace(/<script>/g, `<script${n}>`);
-      if (isProd) res.set("Content-Security-Policy", contentSecurityPolicy(nonce));
-      res.status(meta.status).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", Vary: "Accept-Encoding" });
+        .replace('<div id="root"></div>', () => `<div id="root">${meta.body ?? ""}</div>`);
+      if (isProd) res.set("Content-Security-Policy", contentSecurityPolicy([...inlineScripts(template), bootScript].filter(Boolean)));
+      res.status(meta.status).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      if (meta.status === 200 && !isAdminPath) publicCache(res);
+      // Vercel's CDN compresses each copy for the browser asking (with Brotli where it can).
+      if (process.env.VERCEL) return void res.send(html);
+      res.vary("Accept-Encoding");
       // The page carries the site's content, so it's worth compressing (gzip is fast enough per request).
       if (String(req.headers["accept-encoding"] ?? "").includes("gzip")) {
         res.set("Content-Encoding", "gzip").send(gzipSync(html, { level: 6 }));

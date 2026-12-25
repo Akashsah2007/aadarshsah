@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router";
 import { isCategory } from "@/lib/categories";
 import { usePageMeta, useSite } from "@/site/SiteData";
 import { ContactSection } from "@/components/contact/ContactSection";
+import { Faq } from "@/components/sections/Faq";
 import { contactDescription } from "@/lib/seo";
 
 export default function ContactPage() {
@@ -21,6 +22,7 @@ export default function ContactPage() {
         headingLevel="h1"
         id="enquiry"
       />
+      <Faq faq={content.faq} askHref="/contact#enquiry" />
     </div>
   );
 }

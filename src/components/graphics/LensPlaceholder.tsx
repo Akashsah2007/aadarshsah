@@ -44,22 +44,15 @@ const OPENING = Array.from({ length: BLADE_COUNT }, (_, i) => polar(OPEN_R, ROT 
   .map(([x, y], i) => `${i ? "L" : "M"}${f(x)} ${f(y)}`)
   .join("") + "Z";
 
-export function LensPlaceholder({
-  id = "lp",
-  animated = false,
-}: {
-  /** Unique per instance so two lenses on one page don't share gradient ids. */
-  id?: string;
-  /** The hero's lens: the iris breathes (CSS, paused off-screen and under reduced motion). */
-  animated?: boolean;
-}) {
+/** `id` is unique per instance, so two lenses on one page don't share gradient ids. */
+export function LensPlaceholder({ id = "lp" }: { id?: string }) {
   const u = (name: string) => `${id}-${name}`;
   const ref = (name: string) => `url(#${u(name)})`;
   return (
     <svg
       viewBox="0 0 400 500"
       preserveAspectRatio="xMidYMid slice"
-      className={`lens-placeholder${animated ? " lens-live" : ""}`}
+      className="lens-placeholder"
       role="img"
       aria-label="Lens illustration"
     >

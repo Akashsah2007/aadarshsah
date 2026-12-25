@@ -6,18 +6,51 @@ import { ApertureMark, Wordmark } from "@/components/graphics/Brand";
 import { DisciplineGlyph } from "@/components/graphics/Motifs";
 import { SocialIcon } from "@/components/graphics/SocialIcon";
 import { CATEGORIES } from "@/lib/categories";
+import { GYM_PATH } from "@/lib/gym";
 import { SOCIAL_LABELS, type Social } from "@/lib/content-types";
 import { handleFromUrl } from "@/lib/format";
 
-const NAV = [
-  { href: "/#expertise", label: "Expertise" },
-  { href: "/#experience", label: "Experience" },
-  { href: "/#about", label: "About" },
-  { href: "/contact", label: "Contact" },
-];
+/* Which section of the home page is on screen, so the menu can point at it. */
+function useCurrentSection(pathname: string): string {
+  const [current, setCurrent] = useState({ pathname, id: "" });
+  useEffect(() => {
+    if (pathname !== "/") return;
+    const sections = document.querySelectorAll("main > section");
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) setCurrent({ pathname, id: e.target.id });
+      },
+      { rootMargin: "-40% 0px -55% 0px" }
+    );
+    sections.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [pathname]);
+  return current.pathname === pathname ? current.id : "";
+}
 
-export function SiteHeader({ socials, email, tagline }: { socials: Social[]; email: string; tagline: string }) {
+export function SiteHeader({
+  socials,
+  email,
+  tagline,
+  gymLabel,
+  hasFaq,
+}: {
+  socials: Social[];
+  email: string;
+  tagline: string;
+  gymLabel: string;
+  hasFaq: boolean;
+}) {
   const pathname = useLocation().pathname;
+  const section = useCurrentSection(pathname);
+  const nav = [
+    { href: "/#expertise", label: "Expertise" },
+    { href: GYM_PATH, label: gymLabel },
+    { href: "/#about", label: "About" },
+    ...(hasFaq ? [{ href: "/#faq", label: "FAQ" }] : []),
+    { href: "/contact", label: "Contact" },
+  ];
+  const inSection = nav.some((item) => item.href === `/#${section}`);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [openedAt, setOpenedAt] = useState(pathname);
@@ -50,7 +83,7 @@ export function SiteHeader({ socials, email, tagline }: { socials: Social[]; ema
   }, [open]);
 
   const workActive = pathname.startsWith("/work");
-  const homeActive = pathname === "/";
+  const homeActive = pathname === "/" && !inSection;
 
   return (
     <>
@@ -64,7 +97,7 @@ export function SiteHeader({ socials, email, tagline }: { socials: Social[]; ema
           <nav className="main-nav" aria-label="Main">
             <ul>
               <li>
-                <Link href="/" className={`nav-home${homeActive ? " is-active" : ""}`} aria-current={homeActive ? "page" : undefined}>
+                <Link href="/" className={`nav-home${homeActive ? " is-active" : ""}`} aria-current={pathname === "/" ? "page" : undefined}>
                   <House aria-hidden="true" /> Home
                 </Link>
               </li>
@@ -88,11 +121,12 @@ export function SiteHeader({ socials, email, tagline }: { socials: Social[]; ema
                   </ul>
                 </div>
               </li>
-              {NAV.map((item) => {
-                const active = item.href === pathname;
+              {nav.map((item) => {
+                const isPage = item.href === pathname;
+                const active = isPage || item.href === `/#${section}`;
                 return (
                   <li key={item.href}>
-                    <Link href={item.href} className={active ? "is-active" : undefined} aria-current={active ? "page" : undefined}>
+                    <Link href={item.href} className={active ? "is-active" : undefined} aria-current={isPage ? "page" : active ? "location" : undefined}>
                       {item.label}
                     </Link>
                   </li>
@@ -143,7 +177,7 @@ export function SiteHeader({ socials, email, tagline }: { socials: Social[]; ema
                   ))}
                 </ul>
               </li>
-              {NAV.map((item, i) => (
+              {nav.map((item, i) => (
                 <li key={item.href}>
                   <Link href={item.href} onClick={() => setOpen(false)}>
                     <small>{String(i + 3).padStart(2, "0")}</small>

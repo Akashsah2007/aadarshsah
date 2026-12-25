@@ -42,6 +42,10 @@ export const DEFAULT_CONTENT: SiteContent = {
     socials: [],
     letterId: null,
     letterCaption: "",
+    navLabel: "Gym",
+    workTitle: "Work from *the gym*",
+    story: "",
+    highlights: [],
   },
   contact: {
     email: "",
@@ -116,6 +120,33 @@ export const DEFAULT_CONTENT: SiteContent = {
     title: "The *showreel*",
     caption: "",
     mediaId: null,
+  },
+  faq: {
+    label: "Good to know",
+    title: "Questions, *answered*",
+    lede: "The things people usually ask before we start. Something missing? Just ask.",
+    items: [
+      {
+        q: "What kind of projects do you take on?",
+        a: "Videography, video editing, motion graphics and graphic design. You can come to me for one of them, or for a project that needs several.",
+      },
+      {
+        q: "How do I start a project?",
+        a: "Send the enquiry form with what you're making, who it's for and when you need it. I'll reply with questions or a first plan.",
+      },
+      {
+        q: "What happens after I get in touch?",
+        a: "We talk the idea through and agree the scope and budget. Then the shooting, cutting or designing starts.",
+      },
+      {
+        q: "How much does a project cost?",
+        a: "It depends on the scope. Add your budget and deadline to the enquiry form and I'll tell you what's possible within them.",
+      },
+      {
+        q: "Which software do you use?",
+        a: "I choose the tool for the job. Everything I work in is listed in the tools section on the home page.",
+      },
+    ],
   },
   copy: {
     seoTitle: "Aadarsh Sah — Videographer, Video Editor & Graphic Designer | Visuals by Addy",

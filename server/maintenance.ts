@@ -3,7 +3,9 @@ import path from "node:path";
 import { isLocalDb, vacuumInto } from "./db";
 import { failedEmailEnquiries, purgeDeletedEnquiries, setEnquiryEmailStatus } from "./enquiries";
 import { mailProvider, sendEnquiryNotification } from "./mail";
-import { purgeDeletedMedia, sweepOrphanUploads } from "./media";
+import { purgePublicCache } from "./cdn";
+import { submitChangedPages } from "./indexnow";
+import { purgeDeletedMedia, sweepOrphanUploads, upgradeEmbedStills } from "./media";
 import { purgeDeletedProjects } from "./projects";
 import { DATA_DIR } from "./storage";
 
@@ -12,6 +14,7 @@ import { DATA_DIR } from "./storage";
  *  - empties the trash (projects/enquiries after 30 days, media after a day)
  *  - removes uploads nothing points at
  *  - retries enquiry emails that failed (e.g. Gmail was briefly unreachable)
+ *  - fetches better thumbnails for YouTube links, and tells search engines about changed pages
  *  - keeps a daily copy of the database for the last 7 days in DATA_DIR/snapshots
  */
 
@@ -52,17 +55,36 @@ async function retryFailedEmails() {
   }
 }
 
+/** Sharper, uncropped thumbnails for YouTube links that still have the standard one. */
+export async function refreshEmbedStills() {
+  const n = await upgradeEmbedStills();
+  if (!n) return;
+  console.log(`Updated ${n} YouTube thumbnail${n === 1 ? "" : "s"}.`);
+  await purgePublicCache();
+}
+
 export async function runMaintenance() {
-  try {
+  // Each job on its own, so one failing (e.g. storage being blocked) doesn't stop the rest.
+  const job = async (name: string, work: () => Promise<unknown>) => {
+    try {
+      await work();
+    } catch (err) {
+      console.error(`Maintenance failed (${name}):`, err);
+    }
+  };
+  await job("trash", async () => {
     const projects = await purgeDeletedProjects();
     const enquiries = await purgeDeletedEnquiries();
     const media = await purgeDeletedMedia();
-    const files = await sweepOrphanUploads();
     if (projects || enquiries || media) console.log(`Emptied trash: ${projects} project(s), ${enquiries} enquiry(ies), ${media} file(s).`);
+  });
+  await job("unused uploads", async () => {
+    const files = await sweepOrphanUploads();
     if (files) console.log(`Removed ${files} unused upload${files === 1 ? "" : "s"}.`);
-    await snapshotDaily();
-    await retryFailedEmails();
-  } catch (err) {
-    console.error("Maintenance failed:", err);
-  }
+  });
+  await job("snapshot", snapshotDaily);
+  await job("failed emails", retryFailedEmails);
+  await job("video thumbnails", refreshEmbedStills);
+  // Vercel runs this once a day; a little overlap means no change is missed.
+  await job("IndexNow", () => submitChangedPages(26 * 3600_000));
 }

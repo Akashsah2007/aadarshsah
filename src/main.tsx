@@ -12,6 +12,7 @@ import "@/styles/globals.css";
 import "@/styles/site.css";
 import "@/styles/polish.css";
 import "@/styles/frames.css";
+import "@/styles/chapters.css";
 import { router } from "./router";
 
 createRoot(document.getElementById("root")!).render(

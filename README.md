@@ -29,10 +29,10 @@ Sign in at **/admin** with the `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `.env.lo
 | Area | What you can do |
 | --- | --- |
 | Dashboard | New enquiries, setup checklist, remove sample projects |
-| Projects | Add / edit / delete, publish or draft, feature on the home page, mark as part of the gym collaboration, reorder |
+| Projects | Add / edit / delete, publish or draft, feature on the home page, mark as gym work (shown on `/gym` only), reorder |
 | Project media | Upload images and videos (aspect ratio and duration are read automatically, a poster frame is captured from video), or link YouTube / Vimeo. Choose the final work, add gallery stills, write alt text and captions |
 | Enquiries | Read, mark as read / replied / archived, private notes, reply by email or WhatsApp, delete |
-| Site content | Every section's text plus an image, video or YouTube/Vimeo link for each (hero, showreel, the four disciplines, experience, about, contact), contact details and socials, tools, headings and button labels |
+| Site content | Every section's text plus an image, video or YouTube/Vimeo link for each (hero, showreel, the four disciplines, gym, about, contact), the gym page's own story and highlights, the FAQ's questions and answers, contact details and socials, tools, headings and button labels |
 | Settings | Password, email delivery status and test email, storage usage |
 
 Sessions are random tokens stored hashed in SQLite and sent as an httpOnly, SameSite cookie. Sign-in is rate-limited. Every `/api/admin` request and every upload re-checks the session on the server; requests that change data must come from the site's own origin and be sent as JSON, which blocks cross-site form attacks.
@@ -115,6 +115,9 @@ Vercel has no lasting disk, so there the database lives in **Turso** and uploads
 
 Notes:
 - Uploads go straight from the browser to Blob, so large videos never pass through the function.
+- With `CLOUDINARY_URL` set, videos go to Cloudinary instead. Photos do too whenever Vercel has blocked the Blob store (the free plan blocks it once its limits are passed), so uploading keeps working. Photos over 10 MB or 25 megapixels are scaled down in the browser first.
+- Public pages are kept on Vercel's CDN (`server/cdn.ts`). Every change made in the admin drops those copies, so edits show at once.
+- The daily cron tells search engines that support IndexNow about changed projects. For Google, submit `/sitemap.xml` once in Search Console.
 - Turso keeps its own point-in-time backups. The admin's backup download holds the data as JSON plus a list of the media URLs.
 - With none of these variables set, everything runs locally exactly as before: a SQLite file plus the uploads folder.
 

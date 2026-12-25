@@ -1,0 +1,583 @@
+/* ==========================================================================
+   VISUALS BY ADDY — FAQ, the gym chapter and scroll motion (loaded last)
+   Motion runs only under prefers-reduced-motion: no-preference.
+   ========================================================================== */
+
+/* ---------- FAQ ---------- */
+
+.faq {
+  border-top: 1px solid var(--line);
+}
+.faq-grid {
+  display: grid;
+  gap: 36px;
+}
+.faq-head {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+}
+.faq-head .body-muted {
+  margin: 16px 0 14px;
+  max-width: 38ch;
+}
+.faq-list {
+  border-top: 1px solid var(--line-strong);
+}
+.faq-item {
+  position: relative;
+  border-bottom: 1px solid var(--line-strong);
+}
+/* An amber edge marks the answer that's open. */
+.faq-item::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--amber);
+  transform: scaleY(0);
+  transform-origin: top;
+}
+.faq-item[data-open]::before {
+  transform: none;
+}
+.faq-item h3 {
+  margin: 0;
+  font: inherit;
+}
+.faq-item button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 16px 4px 16px 18px;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+.faq-num {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  line-height: 1;
+  color: var(--brass-ink);
+}
+.faq-q {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: clamp(1.02rem, 0.95rem + 0.4vw, 1.25rem);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.faq-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--teal);
+}
+.faq-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.faq-item[data-open] .faq-icon {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: var(--on-teal);
+}
+.faq-item[data-open] .faq-icon svg {
+  transform: rotate(45deg);
+}
+@media (hover: hover) {
+  .faq-item button:hover .faq-q {
+    color: var(--teal);
+  }
+  .faq-item:not([data-open]) button:hover .faq-icon {
+    border-color: var(--amber);
+  }
+}
+.faq-item button:focus-visible {
+  outline-offset: -2px;
+}
+.faq-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+}
+.faq-item[data-open] .faq-panel {
+  grid-template-rows: 1fr;
+}
+.faq-answer {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 52px 0 64px;
+  color: var(--muted);
+}
+.faq-answer p {
+  margin: 0 0 14px;
+  max-width: 60ch;
+  overflow-wrap: anywhere;
+}
+.faq-answer p:last-child {
+  margin-bottom: 24px;
+}
+@media (max-width: 44.99rem) {
+  .faq-item button {
+    grid-template-columns: 26px minmax(0, 1fr) 36px;
+    padding-left: 12px;
+  }
+  .faq-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .faq-answer {
+    padding: 0 12px 0 50px;
+  }
+}
+@media (min-width: 68.75rem) {
+  .faq-grid {
+    grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+    gap: 72px;
+    align-items: start;
+  }
+  .faq-head {
+    position: sticky;
+    top: calc(var(--header-h) + 32px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .faq-item::before {
+    transition: transform 0.45s var(--ease-out);
+  }
+  .faq-panel {
+    transition: grid-template-rows 0.45s var(--ease-out);
+  }
+  .faq-answer > p {
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .faq-item[data-open] .faq-answer > p {
+    opacity: 1;
+    transition: opacity 0.4s 0.1s;
+  }
+  .faq-q,
+  .faq-icon,
+  .faq-icon svg {
+    transition:
+      color 0.2s,
+      background-color 0.25s,
+      border-color 0.25s,
+      transform 0.45s var(--ease-out);
+  }
+}
+
+/* ---------- The gym on the home page ---------- */
+
+.gym-teaser-grid {
+  display: grid;
+  gap: 40px;
+  align-items: center;
+}
+.gym-teaser-copy {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+.gym-teaser-copy .slate {
+  margin: 0;
+}
+.gym-teaser .h-section {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2.6rem, 1.2rem + 5vw, 5.6rem);
+  line-height: 0.96;
+  letter-spacing: 0.005em;
+  overflow-wrap: anywhere;
+}
+.gym-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+}
+.gym-logo {
+  flex: none;
+  width: clamp(64px, 8vw, 92px);
+  aspect-ratio: 1;
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--abyss);
+}
+.gym-period {
+  margin: 0;
+  font-weight: 600;
+  color: var(--champagne);
+}
+.gym-tagline {
+  margin: 0;
+  max-width: 34ch;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: clamp(1.1rem, 1rem + 0.5vw, 1.4rem);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.gym-desc {
+  margin: 0;
+  max-width: 56ch;
+  color: var(--on-teal-muted);
+}
+.gym-chips {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gym-chips li {
+  padding: 6px 12px;
+  border: 1px solid var(--on-teal-line);
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+.gym-lead {
+  width: min(100%, calc(min(60svh, 480px) * var(--r)));
+  justify-self: center;
+}
+.gym-lead a {
+  display: grid;
+  gap: 14px;
+}
+.gym-lead-caption {
+  display: grid;
+  gap: 2px;
+}
+.gym-lead-caption small {
+  font-size: 0.8rem;
+  color: var(--champagne);
+}
+.gym-lead-caption strong {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  line-height: 1.3;
+}
+@media (min-width: 68.75rem) {
+  .gym-teaser-grid:not(.gym-teaser-grid--solo) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 72px;
+  }
+}
+
+/* ---------- The gym page ---------- */
+
+.gym-hero {
+  padding-block: clamp(28px, 4vw, 52px) clamp(56px, 7vw, 96px);
+}
+.gym-hero .crumbs,
+.gym-hero .crumbs [aria-current] {
+  color: var(--on-teal-muted);
+}
+.gym-hero .crumbs a:hover {
+  color: var(--champagne);
+}
+.gym-hero .slate {
+  margin: 0;
+}
+.gym-hero .page-title {
+  overflow-wrap: anywhere;
+}
+.gym-hero .gym-desc {
+  margin-top: 14px;
+}
+.gym-hero-grid {
+  display: grid;
+  gap: 40px;
+}
+.gym-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  margin-top: 28px;
+}
+.gym-actions .social-row {
+  margin: 0;
+}
+.gym-sheet {
+  align-self: end;
+  border-top: 2px solid var(--amber);
+}
+.gym-sheet-logo {
+  width: 120px;
+  aspect-ratio: 1;
+  position: relative;
+  margin: 24px 0 8px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--abyss);
+}
+.gym-sheet dl {
+  margin: 0;
+}
+.gym-sheet dl > div {
+  display: grid;
+  gap: 2px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--on-teal-line);
+}
+.gym-sheet dt {
+  font-size: 0.82rem;
+  color: var(--on-teal-muted);
+}
+.gym-sheet dd {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+@media (min-width: 68.75rem) {
+  .gym-hero-grid {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 80px;
+  }
+}
+.gym-page .section {
+  padding-block: clamp(56px, 7vw, 104px);
+}
+.gym-page .section + .section {
+  border-top: 1px solid var(--line);
+}
+.gym-service-list {
+  list-style: none;
+  margin: clamp(28px, 4vw, 48px) 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0 40px;
+}
+.gym-service-list li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-content: start;
+  gap: 4px 12px;
+  padding: 22px 0;
+  border-top: 1px solid var(--line-strong);
+}
+.gym-service-list .t-display {
+  grid-row: span 2;
+  font-size: 1.9rem;
+  line-height: 1;
+  color: var(--brass-ink);
+}
+.gym-service-list h3,
+.gym-highlights h3 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+.gym-service-list p,
+.gym-highlights p {
+  margin: 0;
+  max-width: 46ch;
+  color: var(--muted);
+}
+@media (min-width: 45rem) {
+  .gym-service-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.gym-story-grid {
+  display: grid;
+  gap: 40px;
+}
+.gym-highlights {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+}
+.gym-highlights li {
+  display: grid;
+  gap: 4px;
+  padding-left: 18px;
+  border-left: 3px solid var(--amber);
+}
+@media (min-width: 45rem) {
+  .gym-story-grid:not(.gym-story-grid--solo) {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 72px;
+  }
+  .gym-story-grid--solo .gym-highlights {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 40px;
+  }
+}
+.gym-work .h-section {
+  margin-bottom: clamp(28px, 4vw, 48px);
+}
+.gym-letter-grid {
+  display: grid;
+  gap: 36px;
+  align-items: center;
+}
+.gym-letter .body-muted {
+  margin: 14px 0;
+}
+.gym-letter-sheet {
+  display: block;
+  width: min(100%, calc(70svh * var(--r)));
+  aspect-ratio: var(--r);
+  justify-self: center;
+  background: var(--paper-hi);
+  box-shadow: 0 30px 60px -40px rgb(1 63 60 / 0.6);
+}
+.gym-letter-sheet img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+@media (min-width: 45rem) {
+  .gym-letter-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 72px;
+  }
+}
+.empty-note a {
+  color: var(--teal);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--amber);
+  text-underline-offset: 4px;
+}
+
+/* ---------- Tools: the label lines up with its heading ---------- */
+
+.tools .tools-head {
+  align-items: flex-start;
+}
+
+/* ---------- Header: the underline slides in, and a line shows how far down the page you are ---------- */
+
+.main-nav > ul > li > a {
+  position: relative;
+}
+.main-nav > ul > li > a,
+.main-nav > ul > li > a.is-active {
+  background: none;
+}
+.main-nav > ul > li > a::after {
+  content: "";
+  position: absolute;
+  inset: auto 12px 0;
+  height: 2px;
+  background: var(--amber);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.main-nav > ul > li > a.is-active::after {
+  transform: none;
+}
+@media (hover: hover) {
+  .main-nav > ul > li > a:hover::after {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .main-nav > ul > li > a::after {
+    transition: transform 0.4s var(--ease-out);
+  }
+}
+
+/* ---------- Scroll motion ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Section headings are uncovered from above, like a title card. Only headings inside a revealed block:
+     a heading that clipped itself would never count as on screen, so it would never be revealed. */
+  .js [data-reveal] .h-section {
+    clip-path: inset(-10% -5% 100% -5%);
+    transition:
+      clip-path 0.9s var(--ease-out),
+      opacity 0.65s var(--ease-out),
+      transform 0.8s var(--ease-out);
+  }
+  .js [data-reveal].is-in .h-section {
+    clip-path: inset(-10% -5% -20% -5%);
+  }
+
+  /* The next steps arrive one after another. */
+  .js [data-reveal] .contact-steps li,
+  .js [data-reveal] .gym-chips li,
+  .js [data-reveal] .about-follow li {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+    transition:
+      opacity 0.5s var(--ease-out),
+      transform 0.6s var(--ease-out);
+  }
+  .js [data-reveal].is-in .contact-steps li,
+  .js [data-reveal].is-in .gym-chips li,
+  .js [data-reveal].is-in .about-follow li {
+    opacity: 1;
+    transform: none;
+  }
+  .js [data-reveal].is-in :is(.contact-steps, .gym-chips, .about-follow) li:nth-child(1) {
+    transition-delay: 0.15s;
+  }
+  .js [data-reveal].is-in :is(.contact-steps, .gym-chips, .about-follow) li:nth-child(2) {
+    transition-delay: 0.23s;
+  }
+  .js [data-reveal].is-in :is(.contact-steps, .gym-chips, .about-follow) li:nth-child(3) {
+    transition-delay: 0.31s;
+  }
+  .js [data-reveal].is-in :is(.contact-steps, .gym-chips, .about-follow) li:nth-child(n + 4) {
+    transition-delay: 0.39s;
+  }
+
+  .btn:active {
+    transform: translateY(1px) scale(0.985);
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .site-header::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 -1px;
+      height: 2px;
+      background: var(--amber);
+      transform: scaleX(0);
+      transform-origin: left;
+      animation: page-progress linear both;
+      animation-timeline: scroll(root block);
+      pointer-events: none;
+    }
+    .menu-open .site-header::after {
+      opacity: 0;
+    }
+    /* The film perforations run through the gate as you scroll. */
+    .perfs {
+      animation: film-advance linear both;
+      animation-timeline: view();
+    }
+  }
+}
+@keyframes page-progress {
+  to {
+    transform: none;
+  }
+}
+@keyframes film-advance {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: 220px;
+  }
+}

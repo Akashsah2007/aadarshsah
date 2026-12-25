@@ -20,6 +20,8 @@ export interface SitePayload {
     disciplines: Partial<Record<CategorySlug, MediaLite | null>>;
   };
   projects: ProjectCardData[];
+  /** The project itself, when the page first opened was a project's own. */
+  project?: ProjectPayload;
 }
 
 export interface ProjectPayload {
@@ -30,13 +32,21 @@ export interface ProjectPayload {
   draft: boolean;
 }
 
+/** Where photo uploads go: this server, or straight to Vercel Blob or Cloudinary. "blocked" = Vercel has blocked the Blob store. */
+export type PhotoUploadTarget = "server" | "blob" | "cloudinary" | "blocked";
+
+export interface StoragePayload {
+  used: number;
+  cap: number;
+  uploadTo: PhotoUploadTarget;
+}
+
 export interface AdminMe {
   ok: true;
   name: string;
   newEnquiries: number;
   maxUploadMb: number;
-  /** Where photo uploads go: this server, or straight to Vercel Blob. */
-  uploadTo: "server" | "blob";
+  uploadTo: PhotoUploadTarget;
   /** Videos go straight to Cloudinary when it's set up; otherwise the same place as photos. */
   videosTo: "cloudinary" | null;
 }

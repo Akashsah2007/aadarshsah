@@ -3,6 +3,7 @@ import { ArrowUp } from "lucide-react";
 import { ApertureMark } from "@/components/graphics/Brand";
 import { SocialIcon } from "@/components/graphics/SocialIcon";
 import { CATEGORIES } from "@/lib/categories";
+import { GYM_PATH } from "@/lib/gym";
 import { SOCIAL_LABELS, type SiteContent } from "@/lib/content-types";
 import { handleFromUrl, telLink, whatsappLink } from "@/lib/format";
 
@@ -30,8 +31,9 @@ export function SiteFooter({ content }: { content: SiteContent }) {
               <li><Link href="/">Home</Link></li>
               <li><Link href="/work">All work</Link></li>
               <li><Link href="/#expertise">Expertise</Link></li>
-              <li><Link href="/#experience">Experience</Link></li>
+              <li><Link href={GYM_PATH}>{content.experience.navLabel}</Link></li>
               <li><Link href="/#about">About</Link></li>
+              {content.faq.items.length > 0 && <li><Link href="/#faq">FAQ</Link></li>}
               <li><Link href="/contact">Contact</Link></li>
             </ul>
           </nav>

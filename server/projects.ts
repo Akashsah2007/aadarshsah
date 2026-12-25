@@ -106,7 +106,7 @@ async function withMedia(row: ProjectRow): Promise<ProjectWithMedia> {
   return { ...toProject(row, cover), media };
 }
 
-/** Published projects per discipline. Collaboration pieces live only in the Experience section, so they're not counted. */
+/** Published projects per discipline. Collaboration pieces live on the gym page, so they're not counted. */
 export async function countByCategory(publishedOnly = true): Promise<Record<string, number>> {
   const rows = await all<{ category: string; n: number }>(
     `SELECT category, COUNT(*) AS n FROM projects WHERE deleted_at IS NULL AND collab = 0${publishedOnly ? " AND published = 1" : ""} GROUP BY category`

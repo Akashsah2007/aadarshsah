@@ -1,14 +1,13 @@
 import { Router } from "express";
-import { toCard } from "@/lib/cards";
 import { ENQUIRY_FIELDS, SERVICE_OPTIONS, type EnquiryField, type EnquiryState } from "@/lib/enquiry-schema";
-import type { ProjectPayload } from "@/lib/payloads";
 import { isAdmin } from "./auth";
+import { publicCache } from "./cdn";
 import { createEnquiry, enquiryRef, getEnquiry, setEnquiryEmailStatus } from "./enquiries";
 import { mailProvider, sendEnquiryNotification } from "./mail";
-import { getProjectBySlug, neighbours } from "./projects";
+import { getProjectBySlug } from "./projects";
 import { checkFormToken, clientInfo, ipHash, issueFormToken, rateLimit } from "./security";
 import { waitUntil } from "@vercel/functions";
-import { buildSitePayload } from "./site";
+import { buildProjectPayload, buildSitePayload } from "./site";
 
 export const publicApi = Router();
 
@@ -22,14 +21,11 @@ publicApi.get("/projects/:slug", async (req, res) => {
     res.status(404).json({ error: "Not found" });
     return;
   }
-  const { prev, next } = await neighbours(project);
-  const payload: ProjectPayload = {
-    project,
-    prev: prev ? toCard(prev) : null,
-    next: next && next.id !== prev?.id ? toCard(next) : null,
-    draft: !project.published,
-  };
-  res.set("Cache-Control", "no-store").json(payload);
+  const payload = await buildProjectPayload(project);
+  // Drafts are only for the signed-in admin; published projects are the same for everyone.
+  if (project.published) publicCache(res);
+  else res.set("Cache-Control", "no-store");
+  res.json(payload);
 });
 
 /* A fresh signed timestamp for the enquiry form (rejects instant bot submissions). */

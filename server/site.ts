@@ -1,12 +1,13 @@
 import { CATEGORIES, getCategory, isCategory } from "@/lib/categories";
 import { liteOf, portfolioOnly, projectHref, toCard } from "@/lib/cards";
 import { paragraphs } from "@/lib/format";
+import { GYM_PATH, gymDescription, gymName, gymPeriod } from "@/lib/gym";
 import { categoryDescription, contactDescription, pageTitle, projectDescription, SITE_NAME as SITE, workDescription } from "@/lib/seo";
-import type { SitePayload } from "@/lib/payloads";
-import type { Media, Project } from "@/lib/types";
+import type { ProjectPayload, SitePayload } from "@/lib/payloads";
+import type { Media, Project, ProjectWithMedia } from "@/lib/types";
 import { getContent } from "./content";
 import { getMedia } from "./media";
-import { countByCategory, getProjectBySlug, listProjects } from "./projects";
+import { countByCategory, getProjectBySlug, listProjects, neighbours } from "./projects";
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
@@ -14,25 +15,52 @@ export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "
 export async function buildSitePayload(): Promise<SitePayload> {
   const content = await getContent();
   const { profile, about, experience, contact, services, showreel } = content;
-  const hero = liteOf(await getMedia(profile.portraitId), profile.name);
+  // The database is a network away on Vercel: ask for everything at once rather than one after another.
+  const slot = async (id: number | null | undefined, alt?: string) => liteOf(await getMedia(id), alt);
+  const [hero, aboutPhoto, experienceMedia, letter, contactMedia, reel, disciplines, counts, projects] = await Promise.all([
+    slot(profile.portraitId, profile.name),
+    slot(about.portraitId, profile.name),
+    slot(experience.mediaId, experience.organisation),
+    slot(experience.letterId, `Letter from ${experience.organisation || "the collaboration"}`),
+    slot(contact.mediaId),
+    slot(showreel.mediaId, "Showreel"),
+    Promise.all(CATEGORIES.map(async (c) => [c.slug, await slot(services.disciplines.find((d) => d.slug === c.slug)?.mediaId, c.label)] as const)),
+    countByCategory(),
+    listProjects({ publishedOnly: true }),
+  ]);
   return {
     content,
-    counts: await countByCategory(),
+    counts,
     slots: {
       hero,
-      about: liteOf(await getMedia(about.portraitId), profile.name) ?? (hero?.kind !== "embed" ? hero : null),
-      experience: liteOf(await getMedia(experience.mediaId), experience.organisation),
-      letter: liteOf(await getMedia(experience.letterId), `Letter from ${experience.organisation || "the collaboration"}`),
-      contact: liteOf(await getMedia(contact.mediaId)),
-      showreel: liteOf(await getMedia(showreel.mediaId), "Showreel"),
-      disciplines: Object.fromEntries(
-        await Promise.all(
-          CATEGORIES.map(async (c) => [c.slug, liteOf(await getMedia(services.disciplines.find((d) => d.slug === c.slug)?.mediaId), c.label)] as const)
-        )
-      ),
+      about: aboutPhoto ?? (hero?.kind !== "embed" ? hero : null),
+      experience: experienceMedia,
+      letter,
+      contact: contactMedia,
+      showreel: reel,
+      disciplines: Object.fromEntries(disciplines),
     },
-    projects: (await listProjects({ publishedOnly: true })).map(toCard),
+    projects: projects.map(toCard),
   };
+}
+
+/** A project's page content, with the pieces before and after it. */
+export async function buildProjectPayload(project: ProjectWithMedia): Promise<ProjectPayload> {
+  const { prev, next } = await neighbours(project);
+  return {
+    project,
+    prev: prev ? toCard(prev) : null,
+    next: next && next.id !== prev?.id ? toCard(next) : null,
+    draft: !project.published,
+  };
+}
+
+/** The published project a page address points to, if it is one. */
+export async function projectPayloadFor(pathname: string): Promise<ProjectPayload | null> {
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts.length !== 3 || parts[0] !== "work") return null;
+  const project = await getProjectBySlug(parts[2]);
+  return project?.published ? buildProjectPayload(project) : null;
 }
 
 export interface PageMeta {
@@ -59,14 +87,15 @@ const projectList = (ps: Project[]) =>
     ? `<ul>${ps.map((p) => `<li><a href="${projectHref(p)}">${esc(p.title)}</a>${p.summary ? ` — ${esc(p.summary)}` : ""}</li>`).join("")}</ul>`
     : "";
 
-function shell(inner: string): string {
-  const links: [string, string][] = [["/", "Home"], ["/work", "Work"], ...CATEGORIES.map((c): [string, string] => [`/work/${c.slug}`, c.label]), ["/contact", "Contact"]];
+function shell(inner: string, gymLabel: string): string {
+  const links: [string, string][] = [["/", "Home"], ["/work", "Work"], ...CATEGORIES.map((c): [string, string] => [`/work/${c.slug}`, c.label]), [GYM_PATH, gymLabel], ["/contact", "Contact"]];
   return `<div class="seo-fallback"><header><a href="/">${SITE}</a><nav>${links.map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join(" · ")}</nav></header><main>${inner}</main></div>`;
 }
 
 /* Title, description, structured data and crawler content for the first HTML response. */
 export async function metaFor(pathname: string, origin: string): Promise<PageMeta> {
-  const { copy, profile, about, contact, services } = await getContent();
+  const { copy, profile, about, contact, services, experience, faq } = await getContent();
+  const wrap = (inner: string) => shell(inner, experience.navLabel);
   const title = (page: string) => pageTitle(page, profile.name);
   const abs = (u: string) => (/^https?:\/\//.test(u) ? u : origin + u);
   const parts = pathname.replace(/\/+$/, "").split("/").filter(Boolean);
@@ -121,8 +150,17 @@ export async function metaFor(pathname: string, origin: string): Promise<PageMet
     inLanguage: "en",
   });
   const common = { author: profile.name, status: 200 };
-  // Collaboration pieces appear only in the Experience section, so page lists leave them out too.
-  const projects = parts.length < 3 ? portfolioOnly(await listProjects({ publishedOnly: true })) : [];
+  const itemList = (ps: Project[]) => ({
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: ps.length,
+      itemListElement: ps.map((p, i) => ({ "@type": "ListItem", position: i + 1, name: p.title, url: origin + projectHref(p) })),
+    },
+  });
+  // Collaboration pieces have the gym page to themselves, so the other lists leave them out.
+  const published = parts.length < 3 ? await listProjects({ publishedOnly: true }) : [];
+  const projects = portfolioOnly(published);
+  const gym = published.filter((p) => p.collab);
 
   if (parts.length === 0) {
     return {
@@ -132,10 +170,24 @@ export async function metaFor(pathname: string, origin: string): Promise<PageMet
       type: "profile",
       image: portrait || undefined,
       imageAlt: portrait ? profile.name : undefined,
-      jsonLd: graph({ ...page("ProfilePage", "/", copy.seoTitle, copy.seoDescription), mainEntity: { "@id": person["@id"] } }),
-      body: shell(
+      jsonLd: graph(
+        { ...page("ProfilePage", "/", copy.seoTitle, copy.seoDescription), mainEntity: { "@id": person["@id"] } },
+        ...(faq.items.length
+          ? [
+              {
+                "@type": "FAQPage",
+                "@id": `${origin}/#faq`,
+                isPartOf: { "@id": website["@id"] },
+                mainEntity: faq.items.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+              },
+            ]
+          : [])
+      ),
+      body: wrap(
         `<h1>${esc(profile.greeting)} ${esc(profile.name)}</h1><p>${esc(profile.intro)}</p><p>${esc(profile.tagline)}</p>${html(profile.description)}` +
-          `<h2>Selected work</h2>${projectList(projects)}<h2>${esc(about.title)}</h2>${html(about.body)}` +
+          `<h2>Selected work</h2>${projectList(projects)}<h2>${esc(gymName(experience))}</h2>${html(experience.description)}<p><a href="${GYM_PATH}">See the gym work</a></p>` +
+          `<h2>${esc(about.title)}</h2>${html(about.body)}` +
+          (faq.items.length ? `<h2>${esc(faq.title.replace(/\*/g, ""))}</h2>${faq.items.map((f) => `<h3>${esc(f.q)}</h3>${html(f.a)}`).join("")}` : "") +
           `<h2>Work together</h2><p><a href="/contact">Start a project</a></p>`
       ),
     };
@@ -148,7 +200,28 @@ export async function metaFor(pathname: string, origin: string): Promise<PageMet
       title: title("Start a project"),
       description,
       jsonLd: graph(page("ContactPage", "/contact", title("Start a project"), description), crumbs(["Contact", "/contact"])),
-      body: shell(`<h1>Start a project</h1><p>${esc(description)}</p>${contact.email ? `<p><a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a></p>` : ""}`),
+      body: wrap(`<h1>Start a project</h1><p>${esc(description)}</p>${contact.email ? `<p><a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a></p>` : ""}`),
+    };
+  }
+
+  if (parts[0] === "gym" && parts.length === 1) {
+    const name = gymName(experience);
+    const description = gymDescription(experience, profile.name);
+    const services = experience.responsibilities.map((r) => `<li>${esc(r.title)}${r.text ? ` — ${esc(r.text)}` : ""}</li>`).join("");
+    const highlights = experience.highlights.map((h) => `<h3>${esc(h.title)}</h3>${html(h.text)}`).join("");
+    const period = gymPeriod(experience);
+    return {
+      ...common,
+      title: title(name),
+      description,
+      jsonLd: graph({ ...page("CollectionPage", GYM_PATH, title(name), description), ...itemList(gym) }, crumbs([name, GYM_PATH])),
+      body: wrap(
+        `<h1>${esc(name)}</h1>${experience.title ? `<p>${esc(experience.title)}</p>` : ""}${period ? `<p>${esc(period)}</p>` : ""}<p>${esc(description)}</p>` +
+          (services ? `<ul>${services}</ul>` : "") +
+          html(experience.story) +
+          highlights +
+          projectList(gym)
+      ),
     };
   }
 
@@ -160,8 +233,8 @@ export async function metaFor(pathname: string, origin: string): Promise<PageMet
       ...common,
       title: title("Work"),
       description,
-      jsonLd: graph(page("CollectionPage", "/work", title("Work"), description), crumbs(["Work", "/work"])),
-      body: shell(`<h1>Work</h1><p>${esc(description)}</p>${projectList(projects)}`),
+      jsonLd: graph({ ...page("CollectionPage", "/work", title("Work"), description), ...itemList(projects) }, crumbs(["Work", "/work"])),
+      body: wrap(`<h1>Work</h1><p>${esc(description)}</p>${projectList(projects)}`),
     };
   }
 
@@ -172,12 +245,13 @@ export async function metaFor(pathname: string, origin: string): Promise<PageMet
     const d = services.disciplines.find((x) => x.slug === c.slug);
     const description = categoryDescription(c.label, profile.name, d?.description);
     const path = `/work/${c.slug}`;
+    const inCategory = projects.filter((p) => p.category === c.slug);
     return {
       ...common,
       title: title(c.label),
       description,
-      jsonLd: graph(page("CollectionPage", path, title(c.label), description), crumbs(["Work", "/work"], [c.label, path])),
-      body: shell(`<h1>${esc(c.label)}</h1>${d?.tagline ? `<p>${esc(d.tagline)}</p>` : ""}<p>${esc(description)}</p>${projectList(projects.filter((p) => p.category === c.slug))}`),
+      jsonLd: graph({ ...page("CollectionPage", path, title(c.label), description), ...itemList(inCategory) }, crumbs(["Work", "/work"], [c.label, path])),
+      body: wrap(`<h1>${esc(c.label)}</h1>${d?.tagline ? `<p>${esc(d.tagline)}</p>` : ""}<p>${esc(description)}</p>${projectList(inCategory)}`),
     };
   }
 
@@ -231,13 +305,13 @@ export async function metaFor(pathname: string, origin: string): Promise<PageMet
         ...(p.link && { sameAs: p.link }),
       },
       ...videos,
-      crumbs(["Work", "/work"], [pc.label, `/work/${pc.slug}`], [p.title, path])
+      p.collab ? crumbs([gymName(experience), GYM_PATH], [p.title, path]) : crumbs(["Work", "/work"], [pc.label, `/work/${pc.slug}`], [p.title, path])
     ),
-    body: shell(
+    body: wrap(
       `<h1>${esc(p.title)}</h1><p>${esc(description)}</p>` +
         (facts.length ? `<dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : "") +
         story +
-        `<p><a href="/work/${pc.slug}">All ${esc(pc.label.toLowerCase())}</a></p>`
+        (p.collab ? `<p><a href="${GYM_PATH}">More from ${esc(gymName(experience))}</a></p>` : `<p><a href="/work/${pc.slug}">All ${esc(pc.label.toLowerCase())}</a></p>`)
     ),
   };
 }

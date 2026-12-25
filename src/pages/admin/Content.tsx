@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Plus } from "lucide-react";
 import Link from "@/components/Link";
 import { CATEGORIES } from "@/lib/categories";
 import { SOCIAL_LABELS, SOCIAL_PLATFORMS, type SiteCopy } from "@/lib/content-types";
@@ -14,9 +14,10 @@ const SECTIONS = [
   ["profile", "Hero"],
   ["showreel", "Showreel"],
   ["services", "Expertise"],
-  ["experience", "Experience"],
+  ["experience", "Gym"],
   ["about", "About"],
   ["tools", "Tools"],
+  ["faq", "FAQ"],
   ["contact", "Contact"],
   ["copy", "Headings & text"],
   ["theme", "Theme"],
@@ -65,7 +66,7 @@ const COPY_GROUPS: { title: string; fields: [keyof SiteCopy, string, "line" | "t
     ],
   },
   {
-    title: "Experience",
+    title: "Gym",
     fields: [["experienceLabel", "Small label", "line"]],
   },
   {
@@ -110,9 +111,10 @@ const LIVE: Record<SectionId, string> = {
   profile: "/",
   showreel: "/#showreel",
   services: "/#expertise",
-  experience: "/#experience",
+  experience: "/gym",
   about: "/#about",
   tools: "/#tools",
+  faq: "/#faq",
   contact: "/#contact",
   copy: "/",
   theme: "/",
@@ -175,8 +177,8 @@ export default function ContentAdmin() {
               reload();
             }}
           />
-          <a href={LIVE[active]} target="_blank" rel="noopener" className="a-btn a-btn--ghost">
-            <ExternalLink /> See {activeLabel.toLowerCase()} on the site
+          <a href={LIVE[active]} target="_blank" rel="noopener" className="a-btn a-btn--ghost a-btn--sm">
+            <ExternalLink /> See it on the site
           </a>
         </div>
       </header>
@@ -196,9 +198,10 @@ export default function ContentAdmin() {
         <SectionMediaField
           target="profile"
           media={slot("profile")}
-          label="Portrait or looping video"
-          hint="Fills the viewfinder frame at the top of the home page. A vertical photo (4:5) works best; a short silent video loop also works."
+          label="Your photo"
+          hint="The picture at the top of the home page, shown still and uncropped. It's also used in About until you add a different one there. A vertical photo (4:5) works best."
           maxMb={maxMb}
+          imagesOnly
           allowEmbed={false}
         />
         <SectionForm section="profile">
@@ -318,46 +321,55 @@ export default function ContentAdmin() {
             max={6}
             initial={c.services.practices.map((p) => ({ title: p.title, text: p.text }))}
             fields={[
-              { key: "title", label: "Title", placeholder: "Visual Storytelling" },
-              { key: "text", label: "Description", multiline: true },
+              { key: "title", label: "Title", placeholder: "Visual Storytelling", max: 80 },
+              { key: "text", label: "Description", multiline: true, max: 300 },
             ]}
           />
         </SectionForm>
       </section>}
 
-      {/* ---------------- Experience ---------------- */}
+      {/* ---------------- Gym ---------------- */}
       {show("experience") && <section id="experience" className="a-card a-section">
-        <h2 className="a-card-title">Experience &amp; collaboration</h2>
+        <h2 className="a-card-title">Gym</h2>
         <p className="a-hint">
-          Mark projects as &ldquo;Part of the gym collaboration&rdquo; in the project editor to show them here.
+          The gym has a page of its own at <code>/gym</code>, with a short introduction on the home page. Projects marked &ldquo;Gym
+          work&rdquo; appear only there.
+        </p>
+        <p className="a-inline-actions">
+          <Link href="/admin/projects/new?gym=1" className="a-btn a-btn--ghost a-btn--sm">
+            <Plus /> Add a gym project
+          </Link>
+          <Link href="/admin/projects" className="a-btn a-btn--ghost a-btn--sm">
+            All projects
+          </Link>
         </p>
         <SectionMediaField
           target="experience"
           media={slot("experience")}
           label="Logo"
-          hint="Optional — shown as a small square mark next to the organisation name. A square image fills it best; others are shown whole, not cropped."
+          hint="Optional — shown next to the gym's name. A square image fills it best; others are shown whole, not cropped."
           maxMb={maxMb}
         />
         <SectionMediaField
           target="letter"
           media={slot("letter")}
           label="Proof of work — your letter"
-          hint="A photo or scan of the experience / recommendation letter. Shown beside the workflow; tapping it opens it full size."
+          hint="A photo or scan of the experience / recommendation letter. Shown at the end of the gym page; tapping it opens it full size."
           maxMb={maxMb}
           allowEmbed={false}
         />
         <SectionForm section="experience">
           <label className="a-field">
-            <span>Tagline (shown under the box)</span>
+            <span>Tagline</span>
             <input name="title" defaultValue={c.experience.title} maxLength={160} />
           </label>
           <label className="a-field">
-            <span>Description (shown under the box)</span>
+            <span>Short description (home page and gym page)</span>
             <textarea name="description" defaultValue={c.experience.description} rows={3} maxLength={1200} />
           </label>
           <div className="a-row">
             <label className="a-field a-field--grow">
-              <span>Name (the top-left box)</span>
+              <span>Gym name</span>
               <input name="organisation" defaultValue={c.experience.organisation} maxLength={120} placeholder="e.g. Freedom Fitness" />
             </label>
             <label className="a-field">
@@ -365,7 +377,7 @@ export default function ContentAdmin() {
               <input name="months" type="number" min={0} max={600} defaultValue={c.experience.months} />
             </label>
             <label className="a-field a-field--grow">
-              <span>Joined – ended (shown under the logo; if empty, the months are shown)</span>
+              <span>Joined – ended</span>
               <input name="period" defaultValue={c.experience.period} maxLength={80} placeholder="e.g. Jan 2024 – Jan 2025" />
             </label>
           </div>
@@ -374,7 +386,7 @@ export default function ContentAdmin() {
             <input name="letterCaption" defaultValue={c.experience.letterCaption} maxLength={160} placeholder="e.g. Letter from the gym owner, 2025" />
           </label>
           <h3 className="a-subhead">The collaboration&apos;s social accounts</h3>
-          <p className="a-hint">Where the work was published. Type a handle (@name) or paste the link. Shown as icons under the box.</p>
+          <p className="a-hint">Where the work was published. Type a handle (@name) or paste the link. Shown as icons on the gym page.</p>
           <div className="a-socials">
             {SOCIAL_PLATFORMS.map((p) => (
               <label key={p} className="a-field">
@@ -383,15 +395,42 @@ export default function ContentAdmin() {
               </label>
             ))}
           </div>
-          <h3 className="a-subhead">Services (the list in the box)</h3>
+          <h3 className="a-subhead">Services (what you did there)</h3>
           <RowsEditor
             name="responsibilities"
             addLabel="Add a service"
             max={8}
             initial={c.experience.responsibilities.map((r) => ({ title: r.title, text: r.text }))}
             fields={[
-              { key: "title", label: "Service", placeholder: "Videography" },
-              { key: "text", label: "Short note under the service (optional)", multiline: true },
+              { key: "title", label: "Service", placeholder: "Videography", max: 80 },
+              { key: "text", label: "Short note under the service (optional)", multiline: true, max: 400 },
+            ]}
+          />
+          <h3 className="a-subhead">Only on the gym page</h3>
+          <div className="a-row">
+            <label className="a-field">
+              <span>Name in the menu</span>
+              <input name="navLabel" defaultValue={c.experience.navLabel} maxLength={24} placeholder="Gym" />
+            </label>
+            <label className="a-field a-field--grow">
+              <span>Heading above the projects</span>
+              <input name="workTitle" defaultValue={c.experience.workTitle} maxLength={140} />
+            </label>
+          </div>
+          <label className="a-field">
+            <span>The full story (optional, blank line between paragraphs)</span>
+            <textarea name="story" defaultValue={c.experience.story} rows={6} maxLength={5000} />
+          </label>
+          <h3 className="a-subhead">Highlights (optional)</h3>
+          <p className="a-hint">Moments or results worth pointing out, e.g. an event you covered. Hidden while empty.</p>
+          <RowsEditor
+            name="highlights"
+            addLabel="Add a highlight"
+            max={8}
+            initial={c.experience.highlights.map((h) => ({ title: h.title, text: h.text }))}
+            fields={[
+              { key: "title", label: "Title", max: 80 },
+              { key: "text", label: "Description (optional)", multiline: true, max: 400 },
             ]}
           />
         </SectionForm>
@@ -431,10 +470,46 @@ export default function ContentAdmin() {
             max={16}
             initial={c.tools.map((t) => ({ name: t.name, use: t.use }))}
             fields={[
-              { key: "name", label: "Software", placeholder: "DaVinci Resolve" },
-              { key: "use", label: "Used for", placeholder: "Color grading & editing" },
+              { key: "name", label: "Software", placeholder: "DaVinci Resolve", max: 60 },
+              { key: "use", label: "Used for", placeholder: "Color grading & editing", max: 80 },
             ]}
           />
+        </SectionForm>
+      </section>}
+
+      {/* ---------------- FAQ ---------------- */}
+      {show("faq") && <section id="faq" className="a-card a-section">
+        <h2 className="a-card-title">Questions &amp; answers</h2>
+        <p className="a-hint">
+          Shown on the home and contact pages, in this order. Use the arrows to move a question. Remove them all to hide the section.
+        </p>
+        <SectionForm section="faq">
+          <RowsEditor
+            name="items"
+            addLabel="Add a question"
+            max={30}
+            stacked
+            initial={c.faq.items.map((f) => ({ q: f.q, a: f.a }))}
+            fields={[
+              { key: "q", label: "Question", placeholder: "How do I start a project?", max: 200 },
+              { key: "a", label: "Answer (blank line between paragraphs)", multiline: true, rows: 4, max: 2000 },
+            ]}
+          />
+          <h3 className="a-subhead">Heading</h3>
+          <div className="a-row">
+            <label className="a-field">
+              <span>Small label</span>
+              <input name="label" defaultValue={c.faq.label} maxLength={60} />
+            </label>
+            <label className="a-field a-field--grow">
+              <span>Heading</span>
+              <input name="title" defaultValue={c.faq.title} maxLength={140} />
+            </label>
+          </div>
+          <label className="a-field">
+            <span>Intro line</span>
+            <textarea name="lede" defaultValue={c.faq.lede} rows={2} maxLength={400} />
+          </label>
         </SectionForm>
       </section>}
 

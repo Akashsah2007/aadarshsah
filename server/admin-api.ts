@@ -14,6 +14,7 @@ import type {
   EnquiriesPayload,
   FormResult,
   SettingsPayload,
+  StoragePayload,
 } from "@/lib/payloads";
 import { ENQUIRY_STATUSES, type EnquiryStatus, type UploadedMedia } from "@/lib/types";
 import {
@@ -50,9 +51,9 @@ import {
   deleteMedia,
   getMedia,
   moveMedia,
-  parseEmbedUrl,
   listDeletedMedia,
   reorderGallery,
+  resolveEmbed,
   restoreMedia,
   setPrimary,
   updateMediaText,
@@ -79,18 +80,19 @@ import {
 import { clearRateLimit, clientInfo, peekRateLimit, rateLimit } from "./security";
 import { looksLike } from "./media-routes";
 import {
+  cloudinaryAsset,
   cloudinaryUploadForm,
   DATA_DIR,
   isBlobUrl,
   MAX_UPLOAD_BYTES,
   mediaExists,
   MIME_BY_EXT,
+  photoTarget,
   readMediaHead,
   storageUsage,
   UPLOAD_DIR,
   UPLOAD_TYPES,
   uploadPathFromUrl,
-  useBlob,
   useCloudinary,
 } from "./storage";
 
@@ -162,7 +164,7 @@ adminApi.get("/me", async (_req, res) => {
     name: (await getContent()).profile.name,
     newEnquiries: (await enquiryCounts()).new,
     maxUploadMb: Math.round(MAX_UPLOAD_BYTES / 1048576),
-    uploadTo: useBlob ? "blob" : "server",
+    uploadTo: await photoTarget(),
     videosTo: useCloudinary ? "cloudinary" : null,
   };
   res.json(me);
@@ -199,27 +201,31 @@ adminApi.get("/dashboard", async (_req, res) => {
 });
 
 adminApi.get("/storage", async (_req, res) => {
-  res.json(await storageUsage());
+  const [usage, uploadTo] = await Promise.all([storageUsage(), photoTarget()]);
+  res.json({ ...usage, uploadTo } satisfies StoragePayload);
 });
 
-/* Signed fields for the browser to upload one video straight to Cloudinary (photos stay in the site's own storage). */
+/* Signed fields for the browser to upload one file straight to Cloudinary: videos, and photos while Blob is blocked. */
 adminApi.post("/cloudinary-upload", async (req, res) => {
   if (!useCloudinary) return void res.status(404).json({ error: "Cloud uploads aren't set up." });
   const b = body(req);
   const type = str(b, "contentType", 100).toLowerCase();
   const size = int(b, "size");
   const info = UPLOAD_TYPES[type];
-  if (!info || info.kind !== "video") return void res.status(415).json({ error: "Only videos (MP4, WebM or MOV) are stored in Cloudinary." });
+  if (!info) return void res.status(415).json({ error: "Unsupported file type. Use JPG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV." });
   if (size <= 0) return void res.status(400).json({ error: "Empty file." });
-  // Cloudinary's free plan takes videos up to 100 MB each.
-  if (size > CLOUDINARY_MAX.video) {
+  // Cloudinary's free plan takes photos up to 10 MB and videos up to 100 MB each.
+  if (info.kind === "image" && size > CLOUDINARY_MAX.photo) {
+    return void res.status(413).json({ error: "Photo is larger than 10 MB. Export a smaller JPG." });
+  }
+  if (info.kind === "video" && size > CLOUDINARY_MAX.video) {
     return void res.status(413).json({ error: "Video is larger than 100 MB. Export a shorter or 1080p version, or use a YouTube/Vimeo link." });
   }
   const { used, cap } = await storageUsage();
   if (used + size > cap) {
     return void res.status(507).json({ error: `Not enough storage: ${Math.round(used / 1e6)} of ${Math.round(cap / 1e6)} MB used.` });
   }
-  res.json(cloudinaryUploadForm());
+  res.json(cloudinaryUploadForm(info.kind));
 });
 
 /* ---------- Files that can't be loaded ---------- */
@@ -247,7 +253,7 @@ adminApi.get("/media-health", async (_req, res) => {
   section(c.profile.portraitId, "Hero photo", "/admin/content#profile");
   section(c.showreel.mediaId, "Showreel", "/admin/content#showreel");
   for (const d of c.services.disciplines) section(d.mediaId, `${d.title} tile`, "/admin/content#services");
-  section(c.experience.mediaId, "Experience logo", "/admin/content#experience");
+  section(c.experience.mediaId, "Gym logo", "/admin/content#experience");
   section(c.experience.letterId, "Proof-of-work letter", "/admin/content#experience");
   section(c.about.portraitId, "About photo", "/admin/content#about");
   section(c.contact.mediaId, "Contact image", "/admin/content#contact");
@@ -468,8 +474,10 @@ async function validUpload(m: UploadedMedia): Promise<string | null> {
   if (isBlobUrl(m.src) && !looksLike(await readMediaHead(m.src), m.src.split(".").pop()!.toLowerCase())) {
     return "That file doesn't look like the type it claims to be.";
   }
+  const original = cloudinaryAsset(m.src)?.publicId;
   for (const still of [m.poster, m.thumb]) {
-    if (!still) continue;
+    // Cloudinary makes these from the file itself, which was just found.
+    if (!still || (original && cloudinaryAsset(still)?.publicId === original)) continue;
     if (!(await mediaExists(still))) return "Preview image not found.";
   }
   const dims = [m.width, m.height].every((n) => Number.isFinite(n) && n >= 0 && n <= 30000);
@@ -514,7 +522,7 @@ adminApi.post("/projects/:id/embed", async (req, res) => {
     return;
   }
   const b = body(req);
-  const parsed = parseEmbedUrl(str(b, "url", 500));
+  const parsed = await resolveEmbed(str(b, "url", 500));
   if (!parsed) {
     res.status(400).json({ error: "Paste a YouTube (including Shorts) or Vimeo link." });
     return;
@@ -612,7 +620,7 @@ adminApi.post("/sections/:target/embed", async (req, res) => {
     return;
   }
   const b = body(req);
-  const parsed = parseEmbedUrl(str(b, "url", 500));
+  const parsed = await resolveEmbed(str(b, "url", 500));
   if (!parsed) {
     res.status(400).json({ error: "Paste a YouTube (including Shorts) or Vimeo link." });
     return;
@@ -658,6 +666,9 @@ adminApi.get("/content", async (_req, res) => {
   res.json(payload);
 });
 
+/** A list editor's rows, uncut: shortening the JSON would make it unreadable and save an empty list. */
+const rowsOf = (b: Body, key: string) => (typeof b[key] === "string" ? (b[key] as string) : "[]");
+
 function parseJsonList<T>(raw: string, pick: (x: Record<string, unknown>) => T | null, max = 20): T[] {
   try {
     const arr = JSON.parse(raw);
@@ -694,7 +705,8 @@ function readSocials(b: Body, prefix: string): { socials: Social[]; errors: Reco
   return { socials, errors: Object.keys(errors).length ? errors : null };
 }
 
-const CONTENT_KEYS = ["profile", "about", "experience", "contact", "services", "tools", "showreel", "copy", "theme"] as const;
+const CONTENT_KEYS = ["profile", "about", "experience", "contact", "services", "tools", "showreel", "faq", "copy", "theme"] as const;
+const FAQ_MAX = 30;
 const contentKey = (s: string) => (CONTENT_KEYS as readonly string[]).includes(s) ? (s as (typeof CONTENT_KEYS)[number]) : null;
 
 adminApi.get("/content/:section/history", async (req, res) => {
@@ -748,12 +760,16 @@ adminApi.put("/content/:section", async (req, res) => {
         organisation: str(b, "organisation", 120),
         period: str(b, "period", 80),
         responsibilities: parseJsonList(
-          str(b, "responsibilities", 20000),
+          rowsOf(b, "responsibilities"),
           (x) => (s(x.title, 80) ? { title: s(x.title, 80), text: s(x.text, 400) } : null),
           8
         ),
         socials: gym.socials,
         letterCaption: str(b, "letterCaption", 160),
+        navLabel: str(b, "navLabel", 24) || DEFAULT_CONTENT.experience.navLabel,
+        workTitle: str(b, "workTitle", 140) || DEFAULT_CONTENT.experience.workTitle,
+        story: str(b, "story", 5000),
+        highlights: parseJsonList(rowsOf(b, "highlights"), (x) => (s(x.title, 80) ? { title: s(x.title, 80), text: s(x.text, 400) } : null), 8),
       });
       break;
     }
@@ -790,7 +806,7 @@ adminApi.put("/content/:section", async (req, res) => {
           };
         }),
         practices: parseJsonList(
-          str(b, "practices", 10000),
+          rowsOf(b, "practices"),
           (x) => (s(x.title, 80) ? { title: s(x.title, 80), text: s(x.text, 300) } : null),
           6
         ),
@@ -799,7 +815,7 @@ adminApi.put("/content/:section", async (req, res) => {
     case "tools":
       await saveContent(
         "tools",
-        parseJsonList(str(b, "tools", 10000), (x) => (s(x.name, 60) ? { name: s(x.name, 60), use: s(x.use, 80) } : null), 16)
+        parseJsonList(rowsOf(b, "tools"), (x) => (s(x.name, 60) ? { name: s(x.name, 60), use: s(x.use, 80) } : null), 16)
       );
       break;
     case "showreel":
@@ -810,6 +826,20 @@ adminApi.put("/content/:section", async (req, res) => {
         caption: str(b, "caption", 400),
       });
       break;
+    case "faq": {
+      const rows = parseJsonList(rowsOf(b, "items"), (x) => ({ q: s(x.q, 200), a: s(x.a, 2000) }), 100).filter((r) => r.q || r.a);
+      // A half-filled row would vanish from the site without a word, so say which one it is.
+      const half = rows.findIndex((r) => !r.q || !r.a);
+      if (half >= 0) return fail(rows[half].q ? `“${rows[half].q}” needs an answer.` : `The answer starting “${rows[half].a.slice(0, 40)}” needs a question.`);
+      if (rows.length > FAQ_MAX) return fail(`That's ${rows.length} questions — ${FAQ_MAX} is the most the page can hold.`);
+      await saveContent("faq", {
+        label: str(b, "label", 60),
+        title: str(b, "title", 140) || DEFAULT_CONTENT.faq.title,
+        lede: str(b, "lede", 400),
+        items: rows,
+      });
+      break;
+    }
     case "copy": {
       // Every key of SiteCopy; an emptied field falls back to the original wording.
       const next = { ...current.copy };

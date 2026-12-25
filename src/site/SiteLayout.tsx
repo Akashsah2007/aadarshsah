@@ -22,7 +22,7 @@ function SiteChrome() {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <SiteHeader socials={content.contact.socials} email={content.contact.email} tagline={content.profile.tagline} />
+      <SiteHeader socials={content.contact.socials} email={content.contact.email} tagline={content.profile.tagline} gymLabel={content.experience.navLabel} hasFaq={content.faq.items.length > 0} />
       <main id="main">
         <Outlet />
       </main>
