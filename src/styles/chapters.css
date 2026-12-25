@@ -432,6 +432,7 @@
 
   /* The next steps arrive one after another. */
   .js [data-reveal] .contact-steps li,
+  .js [data-reveal] .exp-services li,
   .js [data-reveal] .about-follow li {
     opacity: 0;
     transform: translate3d(0, 12px, 0);
@@ -440,20 +441,21 @@
       transform 0.6s var(--ease-out);
   }
   .js [data-reveal].is-in .contact-steps li,
+  .js [data-reveal].is-in .exp-services li,
   .js [data-reveal].is-in .about-follow li {
     opacity: 1;
     transform: none;
   }
-  .js [data-reveal].is-in :is(.contact-steps, .about-follow) li:nth-child(1) {
+  .js [data-reveal].is-in :is(.contact-steps, .exp-services, .about-follow) li:nth-child(1) {
     transition-delay: 0.15s;
   }
-  .js [data-reveal].is-in :is(.contact-steps, .about-follow) li:nth-child(2) {
+  .js [data-reveal].is-in :is(.contact-steps, .exp-services, .about-follow) li:nth-child(2) {
     transition-delay: 0.23s;
   }
-  .js [data-reveal].is-in :is(.contact-steps, .about-follow) li:nth-child(3) {
+  .js [data-reveal].is-in :is(.contact-steps, .exp-services, .about-follow) li:nth-child(3) {
     transition-delay: 0.31s;
   }
-  .js [data-reveal].is-in :is(.contact-steps, .about-follow) li:nth-child(n + 4) {
+  .js [data-reveal].is-in :is(.contact-steps, .exp-services, .about-follow) li:nth-child(n + 4) {
     transition-delay: 0.39s;
   }
 

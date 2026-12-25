@@ -5,9 +5,10 @@ import { WorkLoop } from "@/components/media/WorkLoop";
 import { SocialIcon } from "@/components/graphics/SocialIcon";
 import type { ProjectCardData } from "@/lib/cards";
 import { SOCIAL_LABELS } from "@/lib/content-types";
+import { Accent } from "@/components/site/Accent";
 import { Slate } from "@/components/site/Slate";
 import { ratioOf } from "@/lib/format";
-import { GYM_PATH, gymPeriod } from "@/lib/gym";
+import { GYM_PATH, gymName, gymPeriod } from "@/lib/gym";
 import Link from "@/components/Link";
 import { ArrowRight } from "lucide-react";
 
@@ -29,94 +30,97 @@ export function Experience({
   certificate: MediaLite | null;
 }) {
   const socials = experience.socials.filter((s) => s.url);
-  const hasWork = projects.length > 0;
-  const org = experience.organisation || experience.title;
-  const subtitle = experience.organisation && experience.title ? experience.title : "";
-  const duration = gymPeriod(experience);
+  const name = gymName(experience);
+  const facts = [
+    { label: experience.period.trim() ? "Dates" : "Duration", value: gymPeriod(experience).replace(" –", "\u00a0–") },
+    { label: "Projects", value: projects.length ? String(projects.length) : "" },
+  ].filter((f) => f.value);
 
   return (
     <section className="experience on-teal" id="experience" aria-labelledby="experience-title">
       <div className="container">
         <Slate label={copy.experienceLabel} />
 
-        {/* Laid out after the owner's sketch: name, services and "see full work" on the left; logo and dates on the right. */}
+        {/* Laid out after the owner's sketch: name and services on the left; logo, dates and proof on the right. */}
         <div className="exp-card" data-reveal>
-          <div className="exp-main">
-            {org && (
-              <h2 id="experience-title" className="exp-box exp-org">
-                {org}
-              </h2>
-            )}
-            {experience.responsibilities.length > 0 && (
-              <div className="exp-services">
-                <h3>Services</h3>
-                <ul className="exp-box">
-                  {experience.responsibilities.map((r) => (
-                    <li key={r.title}>
-                      {r.title}
-                      {r.text && <small>{r.text}</small>}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {hasWork && (
-              <Link href={GYM_PATH} className="exp-box exp-see-work">
-                See full work <ArrowRight aria-hidden="true" />
-              </Link>
-            )}
-          </div>
+          <header className="exp-head">
+            <h2 id="experience-title" className="exp-org t-display">
+              {name}
+            </h2>
+            {experience.title && <p className="exp-sub">{experience.title}</p>}
+            {experience.description && <p className="exp-desc">{experience.description}</p>}
+          </header>
 
-          {(media || duration || letter || certificate) && (
-            <div className="exp-side">
+          {(media || facts.length > 0 || socials.length > 0 || letter || certificate) && (
+            <aside className="exp-side" aria-label="At a glance">
               {media && (
-                <div className="exp-box exp-logo" style={{ "--r": ratioOf(media.width, media.height) ?? 1 } as React.CSSProperties}>
+                <div className="exp-logo" style={{ "--r": ratioOf(media.width, media.height) ?? 1 } as React.CSSProperties}>
                   <SectionMedia media={media} mode="ambient" />
                 </div>
               )}
-              {duration && (
-                <p className="exp-box exp-period">
-                  <span className="sr-only">Duration: </span>
-                  {duration}
-                </p>
+              {facts.length > 0 && (
+                <dl className="exp-facts">
+                  {facts.map((f) => (
+                    <div key={f.label}>
+                      <dt>{f.label}</dt>
+                      <dd>{f.value}</dd>
+                    </div>
+                  ))}
+                </dl>
               )}
-              {certificate && <ProofSheet title="Certificate" media={certificate} caption={experience.certificateCaption} />}
-              {letter && <ProofSheet title="Proof of work" media={letter} caption={experience.letterCaption} />}
-            </div>
+              {(certificate || letter) && (
+                <div className="exp-proofs">
+                  {certificate && <ProofSheet title="Certificate" media={certificate} caption={experience.certificateCaption} />}
+                  {letter && <ProofSheet title="Proof of work" media={letter} caption={experience.letterCaption} />}
+                </div>
+              )}
+              {socials.length > 0 && (
+                <ul className="social-row">
+                  {socials.map((s) => (
+                    <li key={s.platform}>
+                      <a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={`${name} on ${SOCIAL_LABELS[s.platform]}`}>
+                        <SocialIcon platform={s.platform} />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </aside>
+          )}
+
+          {experience.responsibilities.length > 0 && (
+            <ul className="exp-services" aria-label="What I did">
+              {experience.responsibilities.map((r) => (
+                <li key={r.title}>
+                  <h3>{r.title}</h3>
+                  {r.text && <p>{r.text}</p>}
+                </li>
+              ))}
+            </ul>
           )}
         </div>
 
-        {(subtitle || experience.description || socials.length > 0) && (
-          <div className="exp-story" data-reveal>
-            {subtitle && <p className="exp-sub">{subtitle}</p>}
-            {experience.description && <p className="exp-desc">{experience.description}</p>}
-            {socials.length > 0 && (
-              <ul className="social-row">
-                {socials.map((s) => (
-                  <li key={s.platform}>
-                    <a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={SOCIAL_LABELS[s.platform]}>
-                      <SocialIcon platform={s.platform} />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
+        {projects.length > 0 && (
+          <div className="exp-work-head" data-reveal>
+            <h3>
+              <Accent text={experience.workTitle} />
+            </h3>
+            <Link href={GYM_PATH} className="btn btn--paper">
+              See full work <ArrowRight aria-hidden="true" />
+            </Link>
           </div>
         )}
-
-        {hasWork && (
-          <WorkLoop projects={projects} label="Work from the gym, moving" className="work-loop" />
-        )}
       </div>
+
+      {projects.length > 0 && <WorkLoop projects={projects} label="Work from the gym, moving" className="exp-loop" />}
     </section>
   );
 }
 
-/* A scan of a document in a box of its own; tapping it opens it full size. */
+/* A scan of a document; tapping it opens it full size. */
 function ProofSheet({ title, media, caption }: { title: string; media: MediaLite; caption: string }) {
   return (
-    <figure className="exp-box exp-letter">
-      <figcaption>{title}</figcaption>
+    <figure className="exp-proof">
       <a
         href={media.src}
         target="_blank"
@@ -133,7 +137,10 @@ function ProofSheet({ title, media, caption }: { title: string; media: MediaLite
           onError={(e) => ((e.currentTarget.closest("figure") as HTMLElement).hidden = true)}
         />
       </a>
-      {caption && <small>{caption}</small>}
+      <figcaption>
+        <strong>{title}</strong>
+        {caption && <span>{caption}</span>}
+      </figcaption>
     </figure>
   );
 }
