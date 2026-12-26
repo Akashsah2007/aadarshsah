@@ -1786,27 +1786,6 @@
   background: var(--teal);
   transition: width 0.2s;
 }
-.a-embed {
-  display: grid;
-  gap: 8px;
-  margin-top: 6px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--line-strong);
-}
-.a-embed-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-weight: 600;
-  font-size: 0.85rem;
-}
-.a-embed-title svg {
-  width: 16px;
-  height: 16px;
-  color: var(--teal);
-}
-
 .a-portrait {
   display: grid;
   gap: 16px;
@@ -1880,10 +1859,6 @@
 .a-slots {
   display: grid;
   gap: 0 24px;
-}
-.a-embed--compact {
-  margin: 0 0 10px;
-  padding-top: 10px;
 }
 @media (min-width: 45rem) {
   .a-slot {
@@ -2651,7 +2626,7 @@
   color: var(--on-teal-muted);
   font-size: 0.8rem;
 }
-.a-addvideo-still img {
+.a-addvideo-still :is(img, video) {
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -3019,4 +2994,20 @@
   border-radius: 10px;
   background: var(--champagne);
   color: var(--abyss);
+}
+
+/* Paste a link instead of uploading, under every upload box. */
+.a-linkbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.a-linkbox .a-field:first-child {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.a-linkbox .a-field-error {
+  flex-basis: 100%;
 }

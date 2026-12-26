@@ -23,11 +23,11 @@ const para = (page: TextPage, label: string, text: string): TextDef => ({ page, 
 const small = (page: TextPage, label: string, text: string): TextDef => ({ page, label, text });
 
 export const UI_TEXT = {
-  seoTitle: main("seo", "Page title (browser tab and Google)", "Aadarsh Sah — Videographer, Video Editor & Graphic Designer | Visuals by Addy"),
+  seoTitle: main("seo", "Page title (browser tab and Google)", "Addy (Aadarsh Sah) — Videographer, Video Editor & Graphic Designer | Visuals by Addy"),
   seoDescription: para(
     "seo",
     "Description (Google and link previews)",
-    "Aadarsh Sah is a videographer, video editor, motion graphics artist and graphic designer. See the world through Addy's lens."
+    "Addy (Aadarsh Sah) is a videographer, video editor, motion graphics artist and graphic designer. See the world through Addy's lens."
   ),
 
   /* Menu and footer */

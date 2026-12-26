@@ -6,7 +6,7 @@ import { createGzip } from "node:zlib";
 import { createClient } from "@libsql/client";
 import type { Response } from "express";
 import { all, isLocalDb, vacuumInto } from "./db";
-import { listStoredMedia, UPLOAD_DIR, UPLOAD_NAME_RE, useBlob } from "./storage";
+import { databaseFile, listStoredMedia, UPLOAD_DIR, UPLOAD_NAME_RE, useBlob } from "./storage";
 
 /*
  * GET /api/admin/backup — one .tar.gz. With a local database it holds a
@@ -127,6 +127,13 @@ export async function streamBackup(res: Response) {
         data[table] = table === "meta" ? rows.filter((r) => !SECRET_META.includes(String(r.key))) : rows.map((r) => ({ ...r }));
       }
       await addBuffer("data.json", Buffer.from(JSON.stringify(data, null, 2), "utf8"));
+    }
+    // Photos kept in the database are in a snapshot already; a hosted database's are added as files.
+    if (!snapshot) {
+      for (const { name } of await all<{ name: string }>("SELECT name FROM files")) {
+        const kept = await databaseFile(name);
+        if (kept) await addBuffer(`uploads/${name}`, kept.data);
+      }
     }
     if (useBlob) {
       const files = await listStoredMedia();

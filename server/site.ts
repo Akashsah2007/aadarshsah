@@ -15,6 +15,8 @@ const DEFAULT_PORTRAIT: MediaLite = { kind: "image", src: "/profile.webp", poste
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
+const FULL_NAME = "Aadarsh Sah";
+
 /* Builds what the public site needs, in one go — served as JSON and embedded in the HTML. */
 export async function buildSitePayload(): Promise<SitePayload> {
   const content = await getContent();
@@ -116,9 +118,9 @@ export async function metaFor(pathname: string, origin: string): Promise<PageMet
 
   const portrait = still(await getMedia(profile.portraitId));
   const socials = contact.socials.map((s) => s.url).filter(Boolean);
-  const [givenName, ...rest] = profile.name.trim().split(/\s+/);
-  // How people may type the name: "Aadarsh Sah" is also commonly spelled "Adarsh Sah".
-  const variants = [...new Set(["Addy", SITE, profile.name.replace(/^Aa/i, "A"), profile.name.replace(/\s+/g, "")].filter((v) => v && v !== profile.name))];
+  // The site shows the name Addy; search engines are told the full name too, however it's spelled, so searches for it still arrive here.
+  const [givenName, ...rest] = FULL_NAME.split(" ");
+  const variants = [...new Set(["Addy", SITE, FULL_NAME, "Adarsh Sah", "AadarshSah"].filter((v) => v && v !== profile.name))];
   const person = {
     "@type": "Person",
     "@id": `${origin}/#person`,
@@ -142,7 +144,7 @@ export async function metaFor(pathname: string, origin: string): Promise<PageMet
     "@id": `${origin}/#website`,
     url: `${origin}/`,
     name: profile.name,
-    alternateName: [SITE, new URL(origin).host.replace(/^www\./, "")],
+    alternateName: [SITE, FULL_NAME, new URL(origin).host.replace(/^www\./, "")],
     inLanguage: "en",
     publisher: { "@id": person["@id"] },
     about: { "@id": person["@id"] },

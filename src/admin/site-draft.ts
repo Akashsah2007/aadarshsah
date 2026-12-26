@@ -8,7 +8,8 @@ import { socialUrlFrom } from "@/lib/format";
 import type { EditorPayload, SitePayload } from "@/lib/payloads";
 import type { MediaLite, ProjectWithMedia, UploadedMedia } from "@/lib/types";
 import type { ListDef } from "./site-parts";
-import { clearSectionMedia, saveContentAction, saveProject, setSectionEmbed, setSectionMedia } from "./actions";
+import { clearSectionMedia, saveContentAction, saveProject, setSectionLink, setSectionMedia } from "./actions";
+import type { LinkBody } from "./links";
 
 /*
  * The visual editor's unsaved version of the site. Nothing here is live until `saveDraft`, which goes
@@ -17,7 +18,7 @@ import { clearSectionMedia, saveContentAction, saveProject, setSectionEmbed, set
  */
 
 /** A picture or video chosen but not saved yet: an uploaded file, or a video link. */
-export type Staged = { lite: MediaLite } & ({ upload: UploadedMedia } | { url: string });
+export type Staged = { lite: MediaLite } & ({ upload: UploadedMedia } | { link: LinkBody });
 
 export interface Draft {
   content: SiteContent;
@@ -254,7 +255,7 @@ export async function saveDraft(base: EditorPayload, d: Draft): Promise<SaveResu
     try {
       if (!staged) await clearSectionMedia(formData({ target }));
       else {
-        const res = "upload" in staged ? await setSectionMedia(target, staged.upload) : await setSectionEmbed(target, {}, formData({ url: staged.url, shape: "auto" }));
+        const res = "upload" in staged ? await setSectionMedia(target, staged.upload) : await setSectionLink(target, staged.link);
         if (!res.ok) error = res.error ?? "Couldn't save the picture.";
       }
     } catch {

@@ -13,7 +13,7 @@ import { SAMPLE_PROJECTS } from "./seed";
  */
 
 type Executor = Pick<Client, "execute">;
-export type Arg = string | number | bigint | null;
+export type Arg = string | number | bigint | null | Uint8Array;
 
 /*
  * Schema changes go in MIGRATIONS, never by editing SCHEMA in place: a database
@@ -53,6 +53,23 @@ const MIGRATIONS: ((db: Executor) => Promise<unknown>)[] = [
   /* 7 */ async (db) => {
     // Where a project lives outside this site (the client's own site, YouTube, Behance…).
     await db.execute("ALTER TABLE projects ADD COLUMN link TEXT NOT NULL DEFAULT ''");
+  },
+  /* 8 */ async (db) => {
+    // Photos kept in the database where the host has no disk and no other storage works (see storage.ts).
+    await db.execute(`CREATE TABLE IF NOT EXISTS files (
+      name TEXT PRIMARY KEY,
+      mime TEXT NOT NULL,
+      size INTEGER NOT NULL,
+      data BLOB NOT NULL,
+      created_at INTEGER NOT NULL
+    )`);
+  },
+  /* 9 */ async (db) => {
+    // The owner goes by Addy. The old wording stays in each section's history; Google keeps the full name too.
+    const old = "value LIKE '%Aadarsh Sah%' AND key IN ('profile', 'about', 'copy')";
+    await db.execute(`INSERT INTO settings_history (key, value) SELECT key, value FROM settings WHERE ${old}`);
+    await db.execute(`UPDATE settings SET value = REPLACE(REPLACE(value, 'Addy (Aadarsh Sah)', 'Aadarsh Sah'), 'Aadarsh Sah', CASE key WHEN 'copy' THEN 'Addy (Aadarsh Sah)' ELSE 'Addy' END), updated_at = datetime('now') WHERE ${old}`);
+    await db.execute("UPDATE media SET alt = 'Addy' WHERE alt = 'Aadarsh Sah'");
   },
 ];
 const SCHEMA_VERSION = MIGRATIONS.length;

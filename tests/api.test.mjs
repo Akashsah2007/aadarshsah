@@ -6,7 +6,7 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -22,7 +22,7 @@ let dataDir;
 const json = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 /** Starts the built server on a data folder and waits until it answers. */
-async function boot(port, dir) {
+async function boot(port, dir, extra = {}) {
   const child = spawn(process.execPath, ["dist/server/index.mjs"], {
     env: {
       ...process.env,
@@ -38,9 +38,11 @@ async function boot(port, dir) {
       TURSO_DATABASE_URL: "",
       TURSO_AUTH_TOKEN: "",
       BLOB_READ_WRITE_TOKEN: "",
+      BLOB_STORE_ID: "",
       CLOUDINARY_URL: "",
       USE_REMOTE_STORAGE: "",
       VERCEL: "",
+      ...extra,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -262,9 +264,26 @@ describe("content, media and housekeeping", () => {
     assert.equal((await add({ ...video, url: "https://youtu.be/aaaaaaaaaaa" })).status, 409, "the same video by another link");
     assert.equal((await add({ ...video, url: "https://example.com/video" })).status, 400);
     assert.equal((await add({ ...video, url: "https://youtu.be/bbbbbbbbbbb", category: "nope" })).status, 400);
-    assert.equal((await fetch(`${BASE}/api/admin/video-info?url=${encodeURIComponent(video.url)}`)).status, 401);
-    const info = await (await call("GET", `/api/admin/video-info?url=${encodeURIComponent(video.url)}`)).json();
+    assert.equal((await fetch(`${BASE}/api/admin/link?url=${encodeURIComponent(video.url)}`)).status, 401);
+    const info = await (await call("GET", `/api/admin/link?url=${encodeURIComponent(video.url)}`)).json();
     assert.equal(info.existing.id, id);
+    assert.equal((await call("DELETE", `/api/admin/projects/${id}`)).status, 200);
+  });
+
+  test("a link to a video file can be used; links into private networks can't", async () => {
+    const url = "https://93.184.216.34/clips/reel.mp4";
+    const { id } = await (await call("POST", "/api/admin/projects", { title: "Linked file", category: "videography" })).json();
+    assert.equal((await call("POST", `/api/admin/projects/${id}/embed`, { url, width: 1080, height: 1920, duration: 12.5 })).status, 200);
+    const [m] = (await (await call("GET", `/api/admin/projects/${id}`)).json()).media;
+    assert.deepEqual([m.kind, m.src, m.mime, m.width, m.height, m.duration], ["video", url, "video/mp4", 1080, 1920, 12.5]);
+    assert.match((await fetch(`${BASE}/`)).headers.get("content-security-policy"), /media-src 'self' blob: https:/);
+    const inside = ["http://127.0.0.1/a.png", "https://localhost/a.png", "https://169.254.169.254/latest/a.png", "https://10.0.0.5/a.mp4", "https://192.168.1.1/a.mp4", "https://[::1]/a.png", "https://[::ffff:127.0.0.1]/a.mp4", "https://93.184.216.34:8443/a.png", "ftp://example.com/a.png", "not a link"];
+    for (const bad of inside) {
+      const res = await call("GET", `/api/admin/link?url=${encodeURIComponent(bad)}`);
+      assert.equal(res.status, 400, bad);
+      assert.ok((await res.json()).error, bad);
+      assert.equal((await call("POST", `/api/admin/projects/${id}/embed`, { url: bad })).status, 400, bad);
+    }
     assert.equal((await call("DELETE", `/api/admin/projects/${id}`)).status, 200);
   });
 
@@ -518,6 +537,75 @@ describe("earlier gym work", () => {
 
       child = await boot(port, dir);
       assert.equal((await gym()).length, added.length - 1);
+    } finally {
+      await stop(child);
+      removeDir(dir);
+    }
+  });
+});
+
+describe("a host without a disk (as on Vercel)", () => {
+  const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fe0dc4c0a50000000049454e44ae426082", "hex");
+
+  test("photos are stored, shown on the site, and refused clearly when too large", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "vba-nodisk-"));
+    const port = PORT + 200;
+    const at = `http://127.0.0.1:${port}`;
+    const child = await boot(port, dir, { UPLOADS_IN_DATABASE: "1" });
+    try {
+      const Cookie = (await fetch(`${at}/api/admin/login`, json({ username: "tester", password: PASSWORD }))).headers.get("set-cookie").split(";")[0];
+      const put = (type, body) => fetch(`${at}/api/admin/upload`, { method: "PUT", headers: { "Content-Type": type, Cookie }, body });
+      const { url } = await (await put("image/png", PNG)).json();
+      assert.equal(existsSync(path.join(dir, "uploads", path.basename(url))), false, "nothing is written to the disk");
+      assert.equal((await fetch(at + url)).status, 404, "not public until it's used");
+
+      const used = await fetch(`${at}/api/admin/sections/profile/media`, { ...json({ src: url, width: 1, height: 1 }), headers: { "Content-Type": "application/json", Cookie } });
+      assert.equal(used.status, 200, await used.clone().text());
+      const shown = await fetch(at + url);
+      assert.equal(shown.headers.get("content-type"), "image/png");
+      assert.deepEqual(Buffer.from(await shown.arrayBuffer()), PNG);
+      const part = await fetch(at + url, { headers: { Range: "bytes=0-7" } });
+      assert.equal(part.status, 206);
+      assert.deepEqual(Buffer.from(await part.arrayBuffer()), PNG.subarray(0, 8));
+
+      const plan = await (await fetch(`${at}/api/admin/storage`, { headers: { Cookie } })).json();
+      assert.equal(plan.uploadTo, "server");
+      assert.equal(plan.maxPhoto, 4_000_000);
+      assert.equal(plan.used, PNG.length);
+      const big = await put("image/png", Buffer.concat([PNG, Buffer.alloc(4_100_000)]));
+      assert.equal(big.status, 413);
+      assert.match((await big.json()).error, /too large/);
+      assert.equal((await put("image/jpeg", "<html></html>")).status, 415);
+      assert.equal((await (await fetch(`${at}/healthz?uploads`)).json()).photos, "database");
+    } finally {
+      await stop(child);
+      removeDir(dir);
+    }
+  });
+
+  test("the old full name becomes Addy once, and stays in the history", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "vba-name-"));
+    const port = PORT + 300;
+    const site = async () => (await (await fetch(`http://127.0.0.1:${port}/api/site`)).json()).content;
+    let child = await boot(port, dir);
+    try {
+      assert.equal((await site()).profile.name, "Addy");
+      assert.match((await site()).copy.seoTitle, /^Addy \(Aadarsh Sah\) —/);
+      await stop(child);
+      const db = new DatabaseSync(path.join(dir, "visuals.db"));
+      const put = (key, value) => db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, JSON.stringify(value));
+      put("profile", { name: "Aadarsh Sah", intro: "My own words" });
+      put("copy", { seoTitle: "Aadarsh Sah — Films" });
+      db.exec("UPDATE meta SET value = '7' WHERE key = 'schema_version'");
+      db.close();
+      child = await boot(port, dir);
+      const after = await site();
+      assert.equal(after.profile.name, "Addy");
+      assert.equal(after.profile.intro, "My own words");
+      assert.equal(after.copy.seoTitle, "Addy (Aadarsh Sah) — Films");
+      const kept = new DatabaseSync(path.join(dir, "visuals.db"));
+      assert.equal(kept.prepare("SELECT COUNT(*) AS n FROM settings_history WHERE value LIKE '%\"Aadarsh Sah%'").get().n, 2);
+      kept.close();
     } finally {
       await stop(child);
       removeDir(dir);

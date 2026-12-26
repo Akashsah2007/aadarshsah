@@ -1,7 +1,8 @@
 import path from "node:path";
 import fs from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
-import { CLOUDINARY_VIDEO } from "@/lib/cloudinary";
+import { CLOUDINARY_MAX, CLOUDINARY_VIDEO } from "@/lib/cloudinary";
+import type { UploadPlan } from "@/lib/payloads";
 
 /*
  * Everything the site writes at runtime lives under one directory so it can be
@@ -55,6 +56,16 @@ export function uploadPathFromUrl(url: string): string | null {
 export const useBlob = !!process.env.BLOB_READ_WRITE_TOKEN;
 
 /*
+ * Vercel's functions have a read-only disk. There, a photo sent to this server goes to the connected Blob
+ * store (newer stores have no token: Vercel signs the function in, and only BLOB_STORE_ID is set) or, if
+ * that fails, into the database. So a photo always has somewhere to go.
+ */
+export const noDisk = !!process.env.VERCEL || process.env.UPLOADS_IN_DATABASE === "1";
+const useSignedInBlob = !!process.env.VERCEL && !useBlob && !!process.env.BLOB_STORE_ID;
+/** Vercel doesn't pass on requests larger than 4.5 MB. */
+export const SERVER_FILE_MAX = 4_000_000;
+
+/*
  * Vercel blocks a whole Blob store (uploads and every public file) when it passes its plan's limits.
  * The store then answers 403 to any address, even one that doesn't exist, so one tiny request tells.
  */
@@ -86,18 +97,90 @@ export function blobBlocked(): Promise<boolean> {
  * them from a global CDN. Photos go to Blob or disk, and to Cloudinary while Blob is blocked or not set up on Vercel.
  */
 const cloudinary = (() => {
-  const m = (process.env.CLOUDINARY_URL ?? "").trim().match(/^cloudinary:\/\/([^:]+):([^@]+)@([\w-]+)/);
+  // Found anywhere in the value: it's often pasted with quotes or with "CLOUDINARY_URL=" in front.
+  const m = (process.env.CLOUDINARY_URL ?? "").match(/cloudinary:\/\/([^:@\s"'<>]+):([^:@\s"'<>]+)@([\w-]+)/);
   return m ? { key: m[1], secret: m[2], cloud: m[3] } : null;
 })();
 export const useCloudinary = !!cloudinary;
 export const CLOUDINARY_FOLDER = "visuals-by-addy";
 
-export type PhotoTarget = "server" | "blob" | "cloudinary";
-/** Where a photo uploaded now should go. "blocked" means there's nowhere: Blob is blocked and there's no Cloudinary. */
-export async function photoTarget(): Promise<PhotoTarget | "blocked"> {
-  if (!useBlob) return process.env.VERCEL && useCloudinary ? "cloudinary" : "server";
-  if (!(await blobBlocked())) return "blob";
-  return useCloudinary ? "cloudinary" : "blocked";
+/** Does Cloudinary accept the key? Asked at most every five minutes. */
+let cloudinaryCheck: { at: number; works: Promise<boolean> } | undefined;
+export function cloudinaryWorks(): Promise<boolean> {
+  if (!cloudinary) return Promise.resolve(false);
+  if (!cloudinaryCheck || Date.now() - cloudinaryCheck.at > 5 * 60_000) {
+    cloudinaryCheck = {
+      at: Date.now(),
+      works: cloudinaryAdmin("/ping", { signal: AbortSignal.timeout(5000) }).then(
+        (r) => {
+          if (!r.ok) console.warn(`Cloudinary refused the key in CLOUDINARY_URL (${r.status}).`);
+          return r.ok;
+        },
+        () => {
+          cloudinaryCheck = undefined; // no answer: ask again next time
+          return false;
+        }
+      ),
+    };
+  }
+  return cloudinaryCheck.works;
+}
+
+/** Where uploads go right now, and the largest each place takes. */
+export async function uploadPlan(): Promise<UploadPlan> {
+  const cloud = await cloudinaryWorks();
+  const uploadTo = useBlob && !(await blobBlocked()) ? "blob" : cloud && (useBlob || noDisk) ? "cloudinary" : "server";
+  const videosTo = cloud ? "cloudinary" : null;
+  const max = (to: string, kind: "photo" | "video") => (to === "cloudinary" ? CLOUDINARY_MAX[kind] : to === "server" && noDisk ? SERVER_FILE_MAX : null);
+  return { uploadTo, videosTo, maxPhoto: max(uploadTo, "photo"), maxVideo: max(videosTo ?? uploadTo, "video") };
+}
+
+/** Which storage a photo would end up in, for the health check. */
+export async function photoStore(): Promise<string> {
+  const { uploadTo } = await uploadPlan();
+  if (uploadTo !== "server") return uploadTo;
+  if (!noDisk) return "disk";
+  return (await signedInBlobWorks()) ? "blob" : "database";
+}
+let blobSignIn: { at: number; works: Promise<boolean> } | undefined;
+function signedInBlobWorks(): Promise<boolean> {
+  if (!useSignedInBlob) return Promise.resolve(false);
+  if (!blobSignIn || Date.now() - blobSignIn.at > 5 * 60_000) {
+    const works = import("@vercel/blob")
+      .then(({ list }) => list({ prefix: "media/", limit: 1, abortSignal: AbortSignal.timeout(5000) }))
+      .then(
+        () => true,
+        (err: unknown) => {
+          console.warn("The connected Blob store can't be used:", err instanceof Error ? err.message : err);
+          return false;
+        }
+      );
+    blobSignIn = { at: Date.now(), works };
+  }
+  return blobSignIn.works;
+}
+
+/** Stores a file that was sent to this server when there's no disk to put it on. Returns its address. */
+export async function storeWithoutDisk(name: string, mime: string, data: Buffer): Promise<string> {
+  if (useSignedInBlob) {
+    try {
+      const { put } = await import("@vercel/blob");
+      const { url } = await put(`media/${name}`, data, { access: "public", contentType: mime, addRandomSuffix: false, abortSignal: AbortSignal.timeout(20_000) });
+      if (isBlobUrl(url)) return url;
+    } catch (err) {
+      console.warn("The Blob store refused a file, so it's kept in the database:", err instanceof Error ? err.message : err);
+    }
+  }
+  const { run } = await import("./db");
+  await run("INSERT INTO files (name, mime, size, data, created_at) VALUES (?, ?, ?, ?, ?)", name, mime, data.length, data, Date.now());
+  return `/media/${name}`;
+}
+
+/** An upload kept in the database, if it's there. */
+export async function databaseFile(name: string): Promise<{ data: Buffer; createdAt: number } | null> {
+  const { get } = await import("./db");
+  const row = await get<{ data: ArrayBuffer; created_at: number }>("SELECT data, created_at FROM files WHERE name = ?", name);
+  return row ? { data: Buffer.from(row.data), createdAt: row.created_at } : null;
 }
 
 const BLOB_URL_RE = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/media\/[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp|gif|avif|mp4|webm|mov)$/i;
@@ -162,7 +245,10 @@ export async function mediaExists(url: string): Promise<boolean> {
     );
   }
   const file = uploadPathFromUrl(url);
-  return !!file && fs.existsSync(file);
+  if (!file) return false;
+  if (fs.existsSync(file)) return true;
+  const { get } = await import("./db");
+  return !!(await get("SELECT 1 FROM files WHERE name = ?", path.basename(file)));
 }
 
 /** The first `n` bytes of an upload (to check what kind of file it really is). */
@@ -173,6 +259,7 @@ export async function readMediaHead(url: string, n = 16): Promise<Buffer> {
   }
   const file = uploadPathFromUrl(url);
   if (!file) return Buffer.alloc(0);
+  if (!fs.existsSync(file)) return (await databaseFile(path.basename(file)))?.data.subarray(0, n) ?? Buffer.alloc(0);
   const fh = await fs.promises.open(file, "r");
   try {
     const buf = Buffer.alloc(n);
@@ -195,7 +282,10 @@ export async function removeMediaFile(url: string) {
   // photos and videos, and every link to them must keep working when it's unblocked.
   if (isBlobUrl(url)) return;
   const file = uploadPathFromUrl(url);
-  if (file) await fs.promises.rm(file, { force: true });
+  if (!file) return;
+  const { run } = await import("./db");
+  await run("DELETE FROM files WHERE name = ?", path.basename(file));
+  if (!noDisk) await fs.promises.rm(file, { force: true });
 }
 
 /*
@@ -210,9 +300,15 @@ async function storedBytes(): Promise<number> {
   if (useBlob && blobTotal && Date.now() - blobTotal.at < 60_000) return blobTotal.bytes;
   // Nothing more goes into a blocked store, so what's in it doesn't use up room for new uploads.
   if (useBlob && (await blobBlocked())) return 0;
-  const bytes = (await listStoredMedia()).reduce((sum, f) => sum + f.size, 0);
+  const bytes = (await listStoredMedia()).reduce((sum, f) => sum + f.size, 0) + (useSignedInBlob ? await signedInBlobBytes() : 0);
   if (useBlob) blobTotal = { at: Date.now(), bytes };
   return bytes;
+}
+
+/** Counted from the site's own records, which cost nothing to read. */
+async function signedInBlobBytes(): Promise<number> {
+  const { get } = await import("./db");
+  return (await get<{ n: number }>("SELECT COALESCE(SUM(size), 0) AS n FROM media WHERE src LIKE 'https://%.public.blob.vercel-storage.com/%'"))?.n ?? 0;
 }
 
 /** Everything in the storage that takes new uploads (Blob or disk, plus Cloudinary) counts toward the cap. */
@@ -241,6 +337,10 @@ export async function listStoredMedia(): Promise<{ url: string; size: number; up
       cursor = page.hasMore ? page.cursor : undefined;
     } while (cursor);
     return out;
+  }
+  const { all } = await import("./db");
+  for (const f of await all<{ name: string; size: number; created_at: number }>("SELECT name, size, created_at FROM files")) {
+    out.push({ url: `/media/${f.name}`, size: f.size, uploadedAt: f.created_at });
   }
   let names: string[];
   try {

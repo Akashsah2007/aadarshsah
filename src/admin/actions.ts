@@ -1,4 +1,5 @@
 import { startTransition, useActionState, useCallback, useRef } from "react";
+import type { LinkBody } from "./links";
 import { api, ApiError, formObject } from "@/lib/api";
 import type { FormResult } from "@/lib/payloads";
 import type { UploadedMedia } from "@/lib/types";
@@ -124,7 +125,7 @@ export async function saveProject(_prev: ProjectFormState, fd: FormData): Promis
 }
 
 /** Puts a YouTube / Vimeo video on the site in one step. */
-export async function addVideo(video: { url: string; title: string; category: string; gym: boolean }): Promise<{ ok?: boolean; id?: number; href?: string; error?: string }> {
+export async function addVideo(video: LinkBody & { title: string; category: string; gym: boolean }): Promise<{ ok?: boolean; id?: number; href?: string; error?: string }> {
   try {
     return await api<{ ok: boolean; id: number; href: string }>("/api/admin/videos", { body: video });
   } catch (err) {
@@ -170,15 +171,14 @@ export async function addProjectMedia(projectId: number, slot: "primary" | "gall
   }
 }
 
-export async function addEmbed(
+export async function addProjectLink(
   projectId: number,
-  _prev: EmbedState,
-  fd: FormData,
+  link: LinkBody,
   opts: { slot?: "primary" | "gallery"; replace?: boolean } = {}
 ): Promise<EmbedState> {
   try {
     return await api<EmbedState>(`/api/admin/projects/${projectId}/embed`, {
-      body: { url: get(fd, "url"), shape: get(fd, "shape"), ...opts },
+      body: { ...link, ...opts },
     });
   } catch (err) {
     return { error: problem(err).message };
@@ -233,10 +233,10 @@ export async function setSectionMedia(target: string, m: UploadedMedia) {
   }
 }
 
-export async function setSectionEmbed(target: string, _prev: EmbedState, fd: FormData): Promise<EmbedState> {
+export async function setSectionLink(target: string, link: LinkBody): Promise<EmbedState> {
   try {
     return await api<EmbedState>(`/api/admin/sections/${encodeURIComponent(target)}/embed`, {
-      body: { url: get(fd, "url"), shape: get(fd, "shape") },
+      body: link,
     });
   } catch (err) {
     return { error: problem(err).message };

@@ -443,6 +443,19 @@ html.menu-open {
   position: relative;
   isolation: isolate;
 }
+.hero-ghost {
+  position: absolute;
+  z-index: -1;
+  top: -0.06em;
+  left: -0.03em;
+  font-size: clamp(6rem, 3rem + 13vw, 14rem);
+  line-height: 0.8;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgb(0 101 95 / 0.16);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
 .hero-title {
   margin: 16px 0 22px;
   font-size: clamp(3.1rem, 1.6rem + 5.4vw, 6rem);

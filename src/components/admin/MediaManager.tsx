@@ -4,7 +4,7 @@ import type { Media } from "@/lib/types";
 import { formatBytes, formatDuration, ratioLabel } from "@/lib/format";
 import { MediaThumb } from "@/components/media/Media";
 import {
-  addEmbed,
+  addProjectLink,
   addProjectMedia,
   deleteMediaWithUndo,
   moveMediaAction,
@@ -18,7 +18,6 @@ import { toast } from "@/admin/feedback";
 import { useRefresh } from "@/lib/useApi";
 import { api } from "@/lib/api";
 import { MediaUploader } from "./MediaUploader";
-import { EmbedForm } from "./EmbedForm";
 import { SubmitButton } from "./ConfirmButton";
 
 export function MediaManager({
@@ -93,27 +92,28 @@ export function MediaManager({
                 if (res.ok) setReplacing(false);
                 return res;
               }}
+              attachLink={async (link) => {
+                const res = await addProjectLink(projectId, link, { slot: "primary", replace: true });
+                if (res.ok) setReplacing(false);
+                return res;
+              }}
               multiple={false}
               compact
               label={`Drop the new ${finalLabel.toLowerCase()}`}
               maxMb={maxMb}
-            />
-            <EmbedForm
-              action={async (prev, fd) => {
-                const res = await addEmbed(projectId, prev, fd, { slot: "primary", replace: true });
-                if (res.ok) setReplacing(false);
-                return res;
-              }}
             />
           </div>
         )}
         {primary ? (
           <MediaItem m={primary} isPrimary />
         ) : (
-          <>
-            <MediaUploader attach={addProjectMedia.bind(null, projectId, "primary")} multiple={false} label={`Upload the ${finalLabel.toLowerCase()}`} maxMb={maxMb} />
-            <EmbedForm action={(prev, fd) => addEmbed(projectId, prev, fd, { slot: "primary" })} />
-          </>
+          <MediaUploader
+            attach={addProjectMedia.bind(null, projectId, "primary")}
+            attachLink={(link) => addProjectLink(projectId, link, { slot: "primary" })}
+            multiple={false}
+            label={`Upload the ${finalLabel.toLowerCase()}`}
+            maxMb={maxMb}
+          />
         )}
       </section>
 
@@ -154,8 +154,11 @@ export function MediaManager({
             ))}
           </ul>
         )}
-        <MediaUploader attach={addProjectMedia.bind(null, projectId, "gallery")} maxMb={maxMb} />
-        <EmbedForm action={(prev, fd) => addEmbed(projectId, prev, fd, { slot: "gallery" })} />
+        <MediaUploader
+          attach={addProjectMedia.bind(null, projectId, "gallery")}
+          attachLink={(link) => addProjectLink(projectId, link, { slot: "gallery" })}
+          maxMb={maxMb}
+        />
       </section>
 
       {deleted.length > 0 && (

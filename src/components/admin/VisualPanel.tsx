@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, Clapperboard, LoaderCircle, Plus, SquarePen, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, Clapperboard, Plus, SquarePen, Trash2, X } from "lucide-react";
 import Link from "@/components/Link";
 import { MediaThumb } from "@/components/media/Media";
 import {
@@ -17,11 +17,10 @@ import {
   type SlotDef,
 } from "@/admin/site-parts";
 import { changeRows, readText, rowsAt, writeSocial, writeText, type Draft, type Staged } from "@/admin/site-draft";
-import { api, ApiError } from "@/lib/api";
 import { getCategory } from "@/lib/categories";
 import { SOCIAL_LABELS, SOCIAL_PLATFORMS, type Social } from "@/lib/content-types";
 import { getAt } from "@/lib/edit";
-import type { EditorPayload, SitePayload, VideoInfo } from "@/lib/payloads";
+import type { EditorPayload, SitePayload } from "@/lib/payloads";
 import type { Media, MediaLite, ProjectWithMedia } from "@/lib/types";
 import { RefreshContext, useApi } from "@/lib/useApi";
 import { AddVideo } from "./AddVideo";
@@ -369,6 +368,14 @@ function Slot({ def, draft, preview, slots, edit, show, maxMb }: Shared & { def:
           place({ upload: m, lite: { ...lite, caption: "" } });
           return { ok: true };
         }}
+        attachLink={
+          def.imagesOnly
+            ? undefined
+            : async (link, v) => {
+                place({ link, lite: { kind: v.kind, src: v.src, poster: v.poster, thumb: "", width: v.width, height: v.height, duration: v.duration, alt: "", caption: "" } });
+                return { ok: true };
+              }
+        }
         imagesOnly={def.imagesOnly}
         multiple={false}
         compact
@@ -376,45 +383,12 @@ function Slot({ def, draft, preview, slots, edit, show, maxMb }: Shared & { def:
         added="is on the page. Press Save to put it live."
         maxMb={maxMb}
       />
-      {def.links && <LinkField onFound={(info, url) => place({ url, lite: { kind: "embed", src: info.src, poster: info.poster, thumb: "", width: info.width, height: info.height, duration: 0, alt: "", caption: "" } })} />}
       {own && (
         <button type="button" className="a-btn a-btn--ghost a-btn--sm" onClick={() => place(null)}>
           <Trash2 /> Remove
         </button>
       )}
     </section>
-  );
-}
-
-function LinkField({ onFound }: { onFound: (info: VideoInfo, url: string) => void }) {
-  const [url, setUrl] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  return (
-    <form
-      className="v-link"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        setError("");
-        try {
-          onFound(await api<VideoInfo>(`/api/admin/video-info?url=${encodeURIComponent(url.trim())}`), url.trim());
-          setUrl("");
-        } catch (err) {
-          setError(err instanceof ApiError ? err.message : "Couldn't check that link. Try again.");
-        }
-        setBusy(false);
-      }}
-    >
-      <label className={`a-field${error ? " has-error" : ""}`}>
-        <span>Or a YouTube / Vimeo link</span>
-        <input type="url" value={url} required placeholder="Paste it here" aria-invalid={!!error} onChange={(e) => setUrl(e.target.value)} />
-        {error && <em role="alert">{error}</em>}
-      </label>
-      <button className="a-btn" disabled={busy || !url.trim()}>
-        {busy && <LoaderCircle className="spin" />} Use it
-      </button>
-    </form>
   );
 }
 

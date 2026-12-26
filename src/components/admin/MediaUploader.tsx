@@ -2,13 +2,13 @@ import { useRef, useState } from "react";
 import { Check, LoaderCircle, RotateCcw, TriangleAlert, Upload, X } from "lucide-react";
 import type { UploadedMedia } from "@/admin/actions";
 import { toast, trackUpload } from "@/admin/feedback";
-import { ACCEPTED, fitPhotoForCloudinary, goesToCloudinary, inspectFile, setUploadTarget, stripPhotoMetadata, uploadBlob } from "@/lib/upload-client";
+import { ACCEPTED, fitPhoto, goesToCloudinary, inspectFile, setUploadPlan, stripPhotoMetadata, uploadBlob } from "@/lib/upload-client";
 import type { StoragePayload } from "@/lib/payloads";
-import { CLOUDINARY_MAX } from "@/lib/cloudinary";
 import { formatBytes, ratioLabel } from "@/lib/format";
 import { faststart, isHevc, videoCodec } from "@/lib/mp4";
 import { api } from "@/lib/api";
 import { useRefresh } from "@/lib/useApi";
+import { LinkBox, type AttachLink } from "./LinkBox";
 
 type Attach = (m: UploadedMedia) => Promise<{ ok: boolean; error?: string }>;
 
@@ -40,6 +40,7 @@ async function prepareVideo(file: File): Promise<File> {
 
 export function MediaUploader({
   attach,
+  attachLink,
   imagesOnly = false,
   multiple = true,
   label = "Drop images or videos here",
@@ -48,6 +49,8 @@ export function MediaUploader({
   added = "added.",
 }: {
   attach: Attach;
+  /** Adds a video by its link. Without it, only links to pictures are taken. */
+  attachLink?: AttachLink;
   imagesOnly?: boolean;
   multiple?: boolean;
   label?: string;
@@ -73,17 +76,20 @@ export function MediaUploader({
     try {
       // Photos lose their GPS/camera details before they leave the device.
       let file = await stripPhotoMetadata(job.file);
-      // Cloudinary converts every video to web-ready H.264 itself, so only other storage needs the browser-side fixes.
-      const cloud = goesToCloudinary(file.type) && file.type.startsWith("video/");
-      if (!cloud && (file.type === "video/mp4" || file.type === "video/quicktime")) file = await prepareVideo(file);
-      if (cloud && file.size > CLOUDINARY_MAX.video) {
-        throw new Error("Videos can be up to 100 MB. Export it at 1080p (H.264) to make it smaller, or link it from YouTube/Vimeo.");
+      // Asked before every upload: the storage that works can change while this page is open.
+      const { used, cap, ...plan } = await api<StoragePayload>("/api/admin/storage");
+      setUploadPlan(plan);
+      const isVideo = file.type.startsWith("video/");
+      if (isVideo && plan.maxVideo && file.size > plan.maxVideo) {
+        throw new Error(
+          `Videos uploaded here can be up to ${Math.floor(plan.maxVideo / 1e6)} MB, and this one is ${formatBytes(file.size)}. Put it on YouTube or Vimeo and paste its link below.`
+        );
       }
+      // Cloudinary converts every video to web-ready H.264 itself, so only other storage needs the browser-side fixes.
+      const cloud = isVideo && goesToCloudinary(file.type);
+      if (!cloud && (file.type === "video/mp4" || file.type === "video/quicktime")) file = await prepareVideo(file);
       if (file.size > maxMb * 1024 * 1024) throw new Error(`Larger than ${maxMb} MB — export a smaller file or link it from YouTube/Vimeo.`);
-      const { used, cap, uploadTo } = await api<StoragePayload>("/api/admin/storage");
-      // Photos switch to Cloudinary as soon as Vercel blocks the Blob store, even if this page was open before.
-      setUploadTarget(uploadTo);
-      if (goesToCloudinary(file.type)) file = await fitPhotoForCloudinary(file);
+      file = await fitPhoto(file);
       if (used + file.size > cap) {
         throw new Error(
           `Not enough storage: ${Math.round(used / 1e6)} of ${Math.round(cap / 1e6)} MB used, this file is ${Math.round(file.size / 1e6)} MB. Delete unused files or use a YouTube/Vimeo link.`
@@ -185,8 +191,7 @@ export function MediaUploader({
           </span>
         </p>
         <small>
-          {imagesOnly ? "JPG, PNG, WebP" : "JPG, PNG, WebP, GIF · MP4 (H.264 plays everywhere), WebM, MOV"} · up to {maxMb} MB.
-          Aspect ratio is detected automatically; location data is removed from JPG photos and MP4/MOV videos.
+          {imagesOnly ? "JPG, PNG or WebP" : "JPG, PNG, WebP, GIF, MP4, WebM or MOV"}
         </small>
         <input
           ref={input}
@@ -201,6 +206,21 @@ export function MediaUploader({
           }}
         />
       </div>
+
+      <LinkBox
+        onPicture={(file) => void run([file])}
+        onVideo={
+          attachLink &&
+          (async (link, video) => {
+            const res = await attachLink(link, video);
+            if (res.ok) {
+              toast(`Video ${added}`);
+              refresh();
+            }
+            return res;
+          })
+        }
+      />
 
       {jobs.length > 0 && (
         <ul className="a-jobs" aria-live="polite">

@@ -7,7 +7,7 @@ import { AdminNav, AdminTabBar } from "@/components/admin/AdminNav";
 import { logout } from "@/admin/actions";
 import { FeedbackHost } from "@/admin/feedback";
 import type { AdminMe } from "@/lib/payloads";
-import { setUploadTarget } from "@/lib/upload-client";
+import { setUploadPlan } from "@/lib/upload-client";
 import { useApi } from "@/lib/useApi";
 import "@/styles/admin.css";
 
@@ -39,7 +39,7 @@ export default function AdminLayout() {
     };
   }, [reload]);
 
-  if (me) setUploadTarget(me.uploadTo, me.videosTo);
+  if (me) setUploadPlan(me);
 
   if (!me) return <div className="admin-root a-loading a-loading--page" aria-busy="true" />;
 

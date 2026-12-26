@@ -49,6 +49,7 @@ import {
 import { streamBackup } from "./backup";
 import { buildSitePayload, projectPayloadFor } from "./site";
 import { all, getMeta, transaction } from "./db";
+import { LinkError, openLink, resolveVideo, type Opened } from "./links";
 import { mailProvider, mailRecipient, mailSource, saveMailConfig, sendTestEmail, storedMailConfig } from "./mail";
 import {
   createMedia,
@@ -57,7 +58,7 @@ import {
   moveMedia,
   listDeletedMedia,
   reorderGallery,
-  resolveEmbed,
+  type ParsedEmbed,
   restoreMedia,
   setPrimary,
   updateMediaText,
@@ -91,7 +92,7 @@ import {
   MAX_UPLOAD_BYTES,
   mediaExists,
   MIME_BY_EXT,
-  photoTarget,
+  uploadPlan,
   readMediaHead,
   storageUsage,
   UPLOAD_DIR,
@@ -168,8 +169,7 @@ adminApi.get("/me", async (_req, res) => {
     name: (await getContent()).profile.name,
     newEnquiries: (await enquiryCounts()).new,
     maxUploadMb: Math.round(MAX_UPLOAD_BYTES / 1048576),
-    uploadTo: await photoTarget(),
-    videosTo: useCloudinary ? "cloudinary" : null,
+    ...(await uploadPlan()),
   };
   res.json(me);
 });
@@ -205,8 +205,8 @@ adminApi.get("/dashboard", async (_req, res) => {
 });
 
 adminApi.get("/storage", async (_req, res) => {
-  const [usage, uploadTo] = await Promise.all([storageUsage(), photoTarget()]);
-  res.json({ ...usage, uploadTo } satisfies StoragePayload);
+  const [usage, plan] = await Promise.all([storageUsage(), uploadPlan()]);
+  res.json({ ...usage, ...plan } satisfies StoragePayload);
 });
 
 /* Signed fields for the browser to upload one file straight to Cloudinary: videos, and photos while Blob is blocked. */
@@ -490,6 +490,13 @@ async function validUpload(m: UploadedMedia): Promise<string | null> {
   return null;
 }
 
+/** A linked video as a media record. The shape can be picked by hand; a video file's own size is read by the browser. */
+function linkedVideo(video: ParsedEmbed, b: Body) {
+  const measured = (key: string) => Math.min(30000, Math.max(0, Number(b[key]) || 0));
+  const [width, height] = EMBED_SHAPES[str(b, "shape", 20)] ?? (video.kind ? [measured("width"), measured("height")] : [video.width, video.height]);
+  return { kind: video.kind ?? ("embed" as const), mime: video.mime, src: video.src, poster: video.poster, width, height, duration: video.kind ? measured("duration") : video.duration };
+}
+
 const EMBED_SHAPES: Record<string, [number, number]> = {
   landscape: [1920, 1080],
   portrait: [1080, 1920],
@@ -529,13 +536,27 @@ const projectWithVideo = (src: string) =>
     src
   ).then((rows) => rows[0] ?? null);
 
-const BAD_VIDEO_LINK = "Paste a YouTube (including Shorts) or Vimeo link.";
+const BAD_VIDEO_LINK = "Paste a YouTube (including Shorts) or Vimeo link, or a link that ends in .mp4.";
 
-/** What a pasted link points to, shown before it's added. */
-adminApi.get("/video-info", async (req, res) => {
-  const video = await resolveEmbed(String(req.query.url ?? "").slice(0, 500));
-  if (!video) return void res.status(400).json({ error: BAD_VIDEO_LINK });
+/** What a pasted link leads to: details of a video, or the picture itself, which the browser then uploads like any other file. */
+adminApi.get("/link", async (req, res) => {
+  let found: Opened;
+  try {
+    found = await openLink(String(req.query.url ?? "").slice(0, 2000));
+  } catch (err) {
+    if (!(err instanceof LinkError)) throw err;
+    return void res.status(400).json({ error: err.message });
+  }
+  if ("picture" in found) {
+    // Written in pieces, so it's streamed: a host may limit the size of an answer sent whole.
+    res.type(found.mime);
+    for (let at = 0; at < found.picture.length; at += 256 * 1024) res.write(found.picture.subarray(at, at + 256 * 1024));
+    return void res.end();
+  }
+  const { video } = found;
   res.json({
+    kind: video.kind ?? "embed",
+    duration: video.duration ?? 0,
     src: video.src,
     title: video.title ?? "",
     poster: video.poster,
@@ -550,7 +571,7 @@ adminApi.get("/video-info", async (req, res) => {
 adminApi.post("/videos", async (req, res) => {
   const b = body(req);
   const category = str(b, "category", 40);
-  const video = await resolveEmbed(str(b, "url", 500));
+  const video = await resolveVideo(str(b, "url", 2000));
   if (!video) return void res.status(400).json({ error: BAD_VIDEO_LINK });
   if (!isCategory(category)) return void res.status(400).json({ error: "Choose what kind of work it is." });
   const title = str(b, "title", 140) || video.title;
@@ -577,12 +598,7 @@ adminApi.post("/videos", async (req, res) => {
   await createMedia({
     projectId: id,
     slot: "primary",
-    kind: "embed",
-    src: video.src,
-    poster: video.poster,
-    width: video.width,
-    height: video.height,
-    duration: video.duration,
+    ...linkedVideo(video, b),
     alt: title,
   });
   await setProjectFlag(id, "published", true);
@@ -597,23 +613,17 @@ adminApi.post("/projects/:id/embed", async (req, res) => {
     return;
   }
   const b = body(req);
-  const parsed = await resolveEmbed(str(b, "url", 500));
+  const parsed = await resolveVideo(str(b, "url", 2000));
   if (!parsed) {
-    res.status(400).json({ error: "Paste a YouTube (including Shorts) or Vimeo link." });
+    res.status(400).json({ error: BAD_VIDEO_LINK });
     return;
   }
-  const [width, height] = EMBED_SHAPES[str(b, "shape", 20)] ?? [parsed.width, parsed.height];
   const slot = b.slot === "primary" || project.media.length === 0 ? "primary" : "gallery";
   const replacing = slot === "primary" && b.replace === true ? project.media.find((x) => x.slot === "primary") : undefined;
   await createMedia({
     projectId: project.id,
     slot,
-    kind: "embed",
-    src: parsed.src,
-    poster: parsed.poster,
-    width,
-    height,
-    duration: parsed.duration,
+    ...linkedVideo(parsed, b),
     alt: slot === "primary" ? project.title : `${project.title} — video`,
   });
   if (replacing) await deleteMedia(replacing.id);
@@ -696,15 +706,12 @@ adminApi.post("/sections/:target/embed", async (req, res) => {
     return;
   }
   const b = body(req);
-  const parsed = await resolveEmbed(str(b, "url", 500));
+  const parsed = await resolveVideo(str(b, "url", 2000));
   if (!parsed) {
-    res.status(400).json({ error: "Paste a YouTube (including Shorts) or Vimeo link." });
+    res.status(400).json({ error: BAD_VIDEO_LINK });
     return;
   }
-  const [width, height] = EMBED_SHAPES[str(b, "shape", 20)] ?? [parsed.width, parsed.height];
-  const previous = await attachToSection(target, () =>
-    createMedia({ projectId: null, slot: "site", kind: "embed", src: parsed.src, poster: parsed.poster, width, height, duration: parsed.duration })
-  );
+  const previous = await attachToSection(target, () => createMedia({ projectId: null, slot: "site", ...linkedVideo(parsed, b) }));
   res.json({ ok: true, previous });
 });
 

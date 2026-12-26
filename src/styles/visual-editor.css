@@ -308,12 +308,6 @@
 .v-slot-media .frame {
   width: min(100%, calc(220px * var(--r, 1)));
 }
-.v-link {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 8px;
-}
 .v-colours {
   display: grid;
   grid-template-columns: 1fr 1fr;

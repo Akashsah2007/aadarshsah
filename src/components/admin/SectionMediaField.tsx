@@ -1,13 +1,12 @@
 import { Trash2 } from "lucide-react";
 import type { Media } from "@/lib/types";
 import { formatDuration, ratioLabel } from "@/lib/format";
-import { setSectionEmbed, setSectionMedia, updateMediaAction, useSubmit } from "@/admin/actions";
+import { setSectionLink, setSectionMedia, updateMediaAction, useSubmit } from "@/admin/actions";
 import { toast } from "@/admin/feedback";
 import { api } from "@/lib/api";
 import { useRefresh } from "@/lib/useApi";
 import { MediaThumb } from "@/components/media/Media";
 import { MediaUploader } from "./MediaUploader";
-import { EmbedForm } from "./EmbedForm";
 
 /* Undo for a section's picture: puts the previous one back. */
 function undoTo(target: string, previous: number | null | undefined, refresh: () => void) {
@@ -57,6 +56,7 @@ export function SectionMediaField({
         {media && <p className="a-media-facts">{facts.join(" · ")}</p>}
         {media && media.kind !== "embed" && <AltText key={media.id} media={media} />}
         <MediaUploader
+          attachLink={allowEmbed ? (link) => setSectionLink(target, link) : undefined}
           attach={async (m) => {
             const res = await setSectionMedia(target, m);
             if (res.ok && (res as { previous?: number }).previous) {
@@ -69,7 +69,6 @@ export function SectionMediaField({
           label={media ? "Replace — drop a file here" : imagesOnly ? "Drop a photo here" : "Drop a photo or video here"}
           maxMb={maxMb}
         />
-        {allowEmbed && <EmbedForm action={setSectionEmbed.bind(null, target)} compact />}
         {media && (
           <button
             type="button"
@@ -115,7 +114,7 @@ function AltText({ media }: { media: Media }) {
         <span>
           Description <small>— read aloud by screen readers</small>
         </span>
-        <input name="alt" defaultValue={media.alt} maxLength={300} placeholder="e.g. Aadarsh filming at golden hour" />
+        <input name="alt" defaultValue={media.alt} maxLength={300} placeholder="e.g. Addy filming at golden hour" />
       </label>
       <button className="a-btn a-btn--sm" disabled={pending || !dirty}>
         Save

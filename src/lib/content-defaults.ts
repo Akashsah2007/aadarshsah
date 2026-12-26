@@ -8,7 +8,7 @@ import { DEFAULT_COPY } from "./ui-text";
  */
 export const DEFAULT_CONTENT: SiteContent = {
   profile: {
-    name: "Aadarsh Sah",
+    name: "Addy",
     tagline: "See the world through Addy's lens.",
     greeting: "Hi, I'm",
     intro: "I'm a videographer, video editor, motion graphics artist, and graphic designer.",
@@ -18,7 +18,7 @@ export const DEFAULT_CONTENT: SiteContent = {
   about: {
     title: "The person behind the visuals.",
     body: [
-      "I'm Aadarsh Sah, an independent creative and content creator passionate about capturing moments, creating visual stories, and bringing ideas to life.",
+      "I'm Addy, an independent creative and content creator passionate about capturing moments, creating visual stories, and bringing ideas to life.",
       "My work combines videography, video editing, motion graphics, and graphic design. I enjoy experimenting with different visual styles, exploring ideas, and continuously improving my creative skills.",
       "For me, every frame has a purpose, every design communicates an idea, and every project is an opportunity to create something meaningful.",
     ].join("\n\n"),

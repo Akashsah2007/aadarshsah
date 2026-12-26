@@ -6,7 +6,8 @@ import { pipeline } from "node:stream/promises";
 import type { Request, Response } from "express";
 import { isAdmin } from "./auth";
 import { get } from "./db";
-import { MAX_UPLOAD_BYTES, MIME_BY_EXT, UPLOAD_DIR, UPLOAD_NAME_RE, UPLOAD_TYPES, ensureDirs, storageUsage } from "./storage";
+import { publicFileCache } from "./cdn";
+import { databaseFile, MAX_UPLOAD_BYTES, MIME_BY_EXT, noDisk, SERVER_FILE_MAX, storeWithoutDisk, UPLOAD_DIR, UPLOAD_NAME_RE, UPLOAD_TYPES, ensureDirs, storageUsage } from "./storage";
 
 /*
  * GET/HEAD /media/:name — uploaded files, with byte-range support.
@@ -26,12 +27,18 @@ export async function serveMedia(req: Request, res: Response) {
     return;
   }
   const file = path.join(UPLOAD_DIR, name);
-  let stat: fs.Stats;
+  let stat: { size: number; mtime: Date };
+  let kept: Buffer | null = null;
   try {
     stat = await fs.promises.stat(file);
   } catch {
-    res.status(404).end("Not found");
-    return;
+    const found = await databaseFile(name);
+    if (!found) {
+      res.status(404).end("Not found");
+      return;
+    }
+    kept = found.data;
+    stat = { size: kept.length, mtime: new Date(found.createdAt) };
   }
 
   const ext = name.split(".").pop()!;
@@ -42,6 +49,8 @@ export async function serveMedia(req: Request, res: Response) {
     "X-Content-Type-Options": "nosniff",
     "Last-Modified": stat.mtime.toUTCString(),
   });
+  if (live) publicFileCache(res);
+  else res.set("Cache-Control", "private, no-store");
 
   const range = req.headers.range;
   let start = 0;
@@ -68,6 +77,10 @@ export async function serveMedia(req: Request, res: Response) {
   res.set("Content-Length", String(end - start + 1));
   if (req.method === "HEAD") {
     res.end();
+    return;
+  }
+  if (kept) {
+    res.end(kept.subarray(start, end + 1));
     return;
   }
   fs.createReadStream(file, { start, end }).on("error", () => res.destroy()).pipe(res);
@@ -134,6 +147,32 @@ export function looksLike(head: Buffer, ext: string): boolean {
   }
 }
 
+/** Where the server has no disk of its own: small files, held in memory and passed on to the storage that works. */
+async function uploadWithoutDisk(req: Request, res: Response, name: string, type: string, declared: number) {
+  const { ext, kind } = UPLOAD_TYPES[type];
+  const tooLarge = () =>
+    res.status(413).json({
+      error: kind === "video" ? "This video is too large to upload here. Put it on YouTube or Vimeo and paste its link instead." : "This photo is too large. Export it as a JPG under 4 MB.",
+    });
+  if (declared > SERVER_FILE_MAX) return void tooLarge();
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > SERVER_FILE_MAX) return void tooLarge();
+    chunks.push(chunk);
+  }
+  const data = Buffer.concat(chunks);
+  if (!size) return void res.status(400).json({ error: "Empty upload" });
+  if (!looksLike(data, ext)) return void res.status(415).json({ error: "That file's contents don't match its type. Re-export it as JPG, PNG, WebP, MP4 or WebM." });
+  try {
+    res.json({ url: await storeWithoutDisk(name, type, data), size, mime: type, kind });
+  } catch (err) {
+    console.error("Upload couldn't be stored:", err);
+    res.status(503).json({ error: "The file reached the site but couldn't be stored. Wait a moment and press Retry." });
+  }
+}
+
 /*
  * PUT /api/admin/upload — raw-body upload, streamed straight to disk so large
  * videos never sit in memory. Returns the public URL; the editor then records it.
@@ -160,8 +199,10 @@ export async function handleUpload(req: Request, res: Response) {
     return;
   }
 
-  ensureDirs();
   const name = `${Date.now().toString(36)}-${randomBytes(6).toString("hex")}.${info.ext}`;
+  if (noDisk) return uploadWithoutDisk(req, res, name, type, declared);
+
+  ensureDirs();
   const file = path.join(UPLOAD_DIR, name);
 
   let size = 0;

@@ -137,6 +137,9 @@
   .js .hero .eyebrow {
     animation-delay: 0.05s;
   }
+  .js .hero-ghost {
+    animation: ghost-in 1.6s var(--ease-out) both;
+  }
   .js .hero-title > span:last-child {
     animation-delay: 0.12s;
   }
@@ -183,6 +186,10 @@
   .hero-portrait .viewfinder {
     width: min(58vw, 240px);
     margin-inline: auto;
+  }
+  .hero-ghost {
+    font-size: 30vw;
+    top: -0.1em;
   }
   .hero-title {
     margin-top: 10px;
@@ -599,6 +606,11 @@ html {
 }
 
 /* Less ornament: the hero's ghost word is quieter on phones. */
+@media (max-width: 44.99rem) {
+  .hero-ghost {
+    opacity: 0.45;
+  }
+}
 
 /* Expertise on phones: four compact rows instead of a swipe carousel. */
 @media (max-width: 44.99rem) {

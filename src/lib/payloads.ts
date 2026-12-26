@@ -33,23 +33,26 @@ export interface ProjectPayload {
   draft: boolean;
 }
 
-/** Where photo uploads go: this server, or straight to Vercel Blob or Cloudinary. "blocked" = Vercel has blocked the Blob store. */
-export type PhotoUploadTarget = "server" | "blob" | "cloudinary" | "blocked";
-
-export interface StoragePayload {
-  used: number;
-  cap: number;
-  uploadTo: PhotoUploadTarget;
+/** Where uploads go right now, and the largest file each place takes (null = the site's own limit). */
+export interface UploadPlan {
+  /** Photos: this server, or straight to Vercel Blob or Cloudinary. */
+  uploadTo: "server" | "blob" | "cloudinary";
+  /** Videos go straight to Cloudinary when it works; otherwise the same place as photos. */
+  videosTo: "cloudinary" | null;
+  maxPhoto: number | null;
+  maxVideo: number | null;
 }
 
-export interface AdminMe {
+export interface StoragePayload extends UploadPlan {
+  used: number;
+  cap: number;
+}
+
+export interface AdminMe extends UploadPlan {
   ok: true;
   name: string;
   newEnquiries: number;
   maxUploadMb: number;
-  uploadTo: PhotoUploadTarget;
-  /** Videos go straight to Cloudinary when it's set up; otherwise the same place as photos. */
-  videosTo: "cloudinary" | null;
 }
 
 /** Uploads whose files can't be loaded, with where in the admin to replace each one. */
@@ -117,9 +120,11 @@ export interface EditorPayload {
   slots: Record<string, Media | null>;
 }
 
-/** What a pasted YouTube / Vimeo link points to. */
+/** What a pasted video link points to. (A link to a picture answers with the picture itself.) */
 export interface VideoInfo {
-  /** The player's address. */
+  /** A YouTube or Vimeo player, or a video file played from where it is. */
+  kind: "embed" | "video";
+  /** The player's or file's address. */
   src: string;
   title: string;
   poster: string;
@@ -127,6 +132,7 @@ export interface VideoInfo {
   height: number;
   warning: string;
   /** The project already showing it, if any. */
+  duration: number;
   existing: { id: number; title: string } | null;
 }
 

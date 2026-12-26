@@ -62,8 +62,6 @@ export interface SlotDef {
   label: string;
   hint: string;
   imagesOnly?: boolean;
-  /** Accepts YouTube / Vimeo links. */
-  links?: boolean;
 }
 
 export interface PartDef {
@@ -90,7 +88,7 @@ export const PARTS: Partial<Record<SectionId, PartDef>> = {
     ],
   },
   showreel: {
-    slots: [{ target: "showreel", label: "Showreel video", hint: "Leave it empty to hide this part of the page.", links: true }],
+    slots: [{ target: "showreel", label: "Showreel video", hint: "Leave it empty to hide this part of the page." }],
     fields: [
       { path: "showreel.title", label: "Heading", max: 140 },
       { path: "showreel.caption", label: "Text under it (optional)", max: 400, rows: 2 },
@@ -113,7 +111,7 @@ export const PARTS: Partial<Record<SectionId, PartDef>> = {
   },
   experience: {
     slots: [
-      { target: "experience", label: "Logo", hint: "A square picture fits best.", links: true },
+      { target: "experience", label: "Logo", hint: "A square picture fits best." },
       { target: "certificate", label: "Certificate", hint: "A photo or scan. Visitors can open it full size." },
       { target: "letter", label: "Proof of work", hint: "Your letter from the gym, as a photo or scan." },
     ],
@@ -174,7 +172,7 @@ export const PARTS: Partial<Record<SectionId, PartDef>> = {
     ],
   },
   contact: {
-    slots: [{ target: "contact", label: "Picture or video beside the form", hint: "Optional.", links: true }],
+    slots: [{ target: "contact", label: "Picture or video beside the form", hint: "Optional." }],
     fields: [
       { path: "contact.email", label: "Email address", max: 200, type: "email" },
       { path: "contact.phone", label: "Phone number", max: 40, type: "tel" },

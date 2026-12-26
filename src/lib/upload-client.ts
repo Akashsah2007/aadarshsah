@@ -1,5 +1,5 @@
 import { CLOUDINARY_MAX, cloudinaryUrls } from "./cloudinary";
-import type { PhotoUploadTarget } from "./payloads";
+import type { UploadPlan } from "./payloads";
 
 /*
  * Browser-side upload helpers. Before anything is sent, the file is opened
@@ -54,12 +54,13 @@ async function toPreview(source: CanvasImageSource, w: number, h: number, keepAl
   return canvasBlob(canvas, "image/jpeg", quality);
 }
 
-/** Cloudinary's free plan refuses very big photos, so those are scaled down here first (still sharp at full screen on a 4K display). */
-export async function fitPhotoForCloudinary(file: File): Promise<File> {
-  if (!ACCEPTED.image.includes(file.type)) return file;
-  const tooHeavy = file.size > CLOUDINARY_MAX.photo;
+/** Every storage refuses photos over some size, so bigger ones are scaled down here first (still sharp at full screen). */
+export async function fitPhoto(file: File, max = plan.maxPhoto): Promise<File> {
+  if (!max || !ACCEPTED.image.includes(file.type)) return file;
+  const tooHeavy = file.size > max;
+  const mb = Math.floor(max / 1e6);
   if (file.type === "image/gif") {
-    if (tooHeavy) throw new Error("GIFs can be up to 10 MB. Export it as an MP4 instead: it looks better and loads faster.");
+    if (tooHeavy) throw new Error(`GIFs can be up to ${mb} MB. Export it as an MP4 instead: it looks better and loads faster.`);
     return file;
   }
   const bitmap = await createImageBitmap(file).catch(() => null);
@@ -68,14 +69,14 @@ export async function fitPhotoForCloudinary(file: File): Promise<File> {
     const { width, height } = bitmap;
     if (!tooHeavy && width * height <= CLOUDINARY_MAX.photoPixels) return file;
     const alpha = file.type !== "image/jpeg";
-    for (const [max, quality] of [[4096, 0.92], [4096, 0.82], [3000, 0.8]]) {
-      const blob = await toPreview(bitmap, width, height, alpha, max, quality);
-      if (blob && blob.size <= CLOUDINARY_MAX.photo) return new File([blob], file.name, { type: blob.type });
+    for (const [side, quality] of [[4096, 0.92], [4096, 0.82], [3000, 0.8], [2400, 0.75]]) {
+      const blob = await toPreview(bitmap, width, height, alpha, side, quality);
+      if (blob && blob.size <= max) return new File([blob], file.name, { type: blob.type });
     }
   } finally {
     bitmap.close();
   }
-  throw new Error("This photo is too large. Export it as a JPG under 10 MB.");
+  throw new Error(`This photo is too large. Export it as a JPG under ${mb} MB.`);
 }
 
 function inspectImage(file: File): Promise<Inspected> {
@@ -251,18 +252,15 @@ export interface UploadResult {
 }
 
 /*
- * Set from /api/admin/me, and again before each upload: photos go to this server or straight to
- * Vercel Blob, or to Cloudinary while Blob is blocked; videos go straight to Cloudinary when it's
- * set up (it converts them to light, web-ready H.264).
+ * Set from /api/admin/me, and again before each upload: the server knows which storage works right now.
+ * Cloudinary converts videos to light, web-ready H.264.
  */
-let uploadTarget: PhotoUploadTarget = "server";
-let videoTarget: "cloudinary" | null = null;
-export function setUploadTarget(photos: PhotoUploadTarget, videos: "cloudinary" | null = videoTarget) {
-  uploadTarget = photos;
-  videoTarget = videos;
+let plan: UploadPlan = { uploadTo: "server", videosTo: null, maxPhoto: null, maxVideo: null };
+export function setUploadPlan(next: UploadPlan) {
+  plan = next;
 }
 /** Will a file of this type be stored in Cloudinary? */
-export const goesToCloudinary = (type: string) => (type.startsWith("video/") ? videoTarget : uploadTarget) === "cloudinary";
+export const goesToCloudinary = (type: string) => (type.startsWith("video/") ? plan.videosTo : plan.uploadTo) === "cloudinary";
 
 /* Cloudinary: the server signs the upload, the browser sends the file straight to Cloudinary. */
 async function uploadToCloudinary(blob: Blob, type: string, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<UploadResult> {
@@ -354,10 +352,7 @@ export function uploadBlob(
   signal?: AbortSignal
 ): Promise<UploadResult> {
   if (goesToCloudinary(type)) return uploadToCloudinary(blob, type, onProgress, signal);
-  if (uploadTarget === "blocked") {
-    return Promise.reject(new Error("Vercel has blocked this site's photo storage (its free limit was passed). Set CLOUDINARY_URL in Vercel, or wait for the block to lift."));
-  }
-  if (uploadTarget === "blob") return uploadToBlobStore(blob, type, onProgress, signal);
+  if (plan.uploadTo === "blob") return uploadToBlobStore(blob, type, onProgress, signal);
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     if (signal?.aborted) return reject(new DOMException("Cancelled", "AbortError"));

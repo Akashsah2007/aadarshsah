@@ -1,8 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import { Check, ExternalLink, Link2, LoaderCircle, Plus } from "lucide-react";
 import Link from "@/components/Link";
-import { addVideo, setSectionEmbed } from "@/admin/actions";
-import { api, ApiError } from "@/lib/api";
+import { addVideo, setSectionLink } from "@/admin/actions";
+import { linkBody, readLink } from "@/admin/links";
 import { CATEGORIES, type CategorySlug } from "@/lib/categories";
 import type { VideoInfo } from "@/lib/payloads";
 
@@ -14,11 +14,11 @@ const PLACES: { id: Place; label: string }[] = [
 ];
 /** The kinds of work a video can be (a design can't). */
 const KINDS = CATEGORIES.filter((c) => c.slug !== "graphic-design");
-const LOOKS_LIKE_VIDEO = /^https?:\/\/([a-z-]+\.)*(youtube\.com|youtu\.be|youtube-nocookie\.com|vimeo\.com)\/\S+/i;
+const LOOKS_LIKE_LINK = /^https?:\/\/[^\s/]+\.[a-z]{2,}\/\S+/i;
 
 /*
  * Paste a link, check the preview, press one button: the video is on the site. Title, picture and
- * shape come from YouTube or Vimeo, so there's nothing to upload and no storage is used.
+ * shape come with it, so there's nothing to upload and no storage is used.
  */
 export function AddVideo({ onAdded }: { onAdded?: () => void }) {
   const id = useId();
@@ -33,7 +33,7 @@ export function AddVideo({ onAdded }: { onAdded?: () => void }) {
   const [done, setDone] = useState<{ title: string; href: string; edit: string } | null>(null);
 
   const link = url.trim();
-  const valid = LOOKS_LIKE_VIDEO.test(link);
+  const valid = LOOKS_LIKE_LINK.test(link);
   const current = found?.url === link ? found : null;
   const info = current?.info;
 
@@ -41,9 +41,12 @@ export function AddVideo({ onAdded }: { onAdded?: () => void }) {
     if (!valid) return;
     let alive = true;
     const timer = window.setTimeout(() => {
-      api<VideoInfo>(`/api/admin/video-info?url=${encodeURIComponent(link)}`)
-        .then((r) => alive && setFound({ url: link, info: r }))
-        .catch((err) => alive && setFound({ url: link, error: err instanceof ApiError ? err.message : "Couldn't check that link. Try again." }));
+      readLink(link)
+        .then((r) => {
+          if (!alive) return;
+          setFound("video" in r ? { url: link, info: r.video } : { url: link, error: "That's a picture. Open the project it belongs to and paste the link under its pictures." });
+        })
+        .catch((err) => alive && setFound({ url: link, error: err instanceof Error ? err.message : "Couldn't check that link. Try again." }));
     }, 300);
     return () => {
       alive = false;
@@ -53,7 +56,7 @@ export function AddVideo({ onAdded }: { onAdded?: () => void }) {
 
   const name = title ?? info?.title ?? "";
   const taken = place !== "showreel" ? info?.existing : null;
-  const problem = error || current?.error || (link && !valid && link.length > 8 ? "That doesn't look like a YouTube or Vimeo link." : "");
+  const problem = error || current?.error || (link && !valid && link.length > 8 ? "That doesn't look like a link. Copy the whole address, starting with https://" : "");
 
   const reset = () => {
     setUrl("");
@@ -65,17 +68,15 @@ export function AddVideo({ onAdded }: { onAdded?: () => void }) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!info) return;
     setError("");
     setBusy(true);
     if (place === "showreel") {
-      const fd = new FormData();
-      fd.set("url", link);
-      fd.set("shape", "auto");
-      const res = await setSectionEmbed("showreel", {}, fd);
+      const res = await setSectionLink("showreel", linkBody(link, info));
       if (res.ok) setDone({ title: name || "Your showreel", href: "/#showreel", edit: "/admin/content?section=showreel" });
       else setError(res.error ?? "Couldn't add it. Try again.");
     } else {
-      const res = await addVideo({ url: link, title: name, category: kind, gym: place === "gym" });
+      const res = await addVideo({ ...linkBody(link, info), title: name, category: kind, gym: place === "gym" });
       if (res.ok) setDone({ title: name, href: res.href!, edit: `/admin/projects/${res.id}` });
       else setError(res.error ?? "Couldn't add it. Try again.");
     }
@@ -108,7 +109,7 @@ export function AddVideo({ onAdded }: { onAdded?: () => void }) {
       ) : (
         <form onSubmit={submit} className="a-form">
           <label className={`a-field a-addvideo-url${problem ? " has-error" : ""}`}>
-            <span>YouTube or Vimeo link</span>
+            <span>Link to the video</span>
             <span className="a-addvideo-input">
               {valid && !current ? <LoaderCircle className="spin" aria-hidden="true" /> : <Link2 aria-hidden="true" />}
               <input
@@ -119,7 +120,7 @@ export function AddVideo({ onAdded }: { onAdded?: () => void }) {
                   setTitle(null);
                   setError("");
                 }}
-                placeholder="Paste it here"
+                placeholder="YouTube, Vimeo or a video file"
                 autoComplete="off"
                 aria-invalid={!!problem}
               />
@@ -130,7 +131,7 @@ export function AddVideo({ onAdded }: { onAdded?: () => void }) {
           {info && (
             <div className="a-addvideo-body">
               <span className="a-addvideo-still" style={{ "--r": info.width / info.height } as React.CSSProperties}>
-                {info.poster ? <img src={info.poster} alt="" /> : <span>No picture yet</span>}
+                {info.poster ? <img src={info.poster} alt="" /> : info.kind === "video" ? <video src={`${info.src}#t=0.5`} muted playsInline preload="metadata" /> : <span>No picture yet</span>}
               </span>
               <div className="a-form">
                 {info.warning && <p className="a-alert a-alert--error">{info.warning}</p>}

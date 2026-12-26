@@ -14,6 +14,11 @@ export function publicCache(res: Response) {
   if (process.env.VERCEL) res.set({ "Vercel-CDN-Cache-Control": "max-age=60, stale-while-revalidate=86400", "Vercel-Cache-Tag": TAG });
 }
 
+/** An uploaded file never changes, so the CDN keeps it until something in the admin does. */
+export function publicFileCache(res: Response) {
+  if (process.env.VERCEL) res.set({ "Vercel-CDN-Cache-Control": "max-age=31536000", "Vercel-Cache-Tag": TAG });
+}
+
 export async function purgePublicCache() {
   await dangerouslyDeleteByTag(TAG).catch((err) => console.warn("Couldn't refresh the CDN copies:", err));
 }

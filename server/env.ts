@@ -10,7 +10,7 @@ import path from "node:path";
  * just because a copy of its keys sits in .env.local (e.g. from `vercel env pull`).
  * Real environment variables (what Vercel and other hosts set) always work.
  */
-const REMOTE_KEYS = ["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "BLOB_READ_WRITE_TOKEN", "CLOUDINARY_URL"];
+const REMOTE_KEYS = ["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "BLOB_READ_WRITE_TOKEN", "BLOB_STORE_ID", "CLOUDINARY_URL"];
 const fromHost = new Set(Object.keys(process.env));
 
 for (const file of [".env.local", ".env"]) {

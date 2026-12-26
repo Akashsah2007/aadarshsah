@@ -27,6 +27,9 @@ export function Hero({
     <section className="hero" aria-labelledby="hero-title">
       <div className="container hero-grid">
         <div className="hero-copy">
+          <span className="hero-ghost t-display" aria-hidden="true">
+            Addy
+          </span>
           <h1 id="hero-title" className="hero-title t-display">
             <span {...ed("profile.greeting")}>{lead}</span> <span className="hero-name" {...ed("profile.name")}>{name}</span>
           </h1>

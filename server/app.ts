@@ -15,7 +15,7 @@ import { listProjects } from "./projects";
 import { publicApi } from "./public-api";
 import type { SitePayload } from "@/lib/payloads";
 import { buildSitePayload, esc, metaFor, projectPayloadFor, type PageMeta } from "./site";
-import { MAX_UPLOAD_BYTES, storageUsage, UPLOAD_TYPES } from "./storage";
+import { MAX_UPLOAD_BYTES, storageUsage, UPLOAD_TYPES, photoStore, uploadPlan } from "./storage";
 
 /*
  * The whole site as one Express app:
@@ -44,10 +44,9 @@ export function configProblems(isProd: boolean): string[] {
     // in the database (server/db.ts → appSecret), and the dashboard checklist suggests setting one.
     !process.env.ADMIN_PASSWORD && "ADMIN_PASSWORD is not set",
     process.env.ADMIN_PASSWORD === "choose-a-long-password" && "ADMIN_PASSWORD is still the example value",
-    // Vercel functions have no lasting disk: the database must live in Turso, and uploads in Blob or Cloudinary.
+    // Vercel functions have no lasting disk: the database must live in Turso. (Uploads find their own place, see storage.ts.)
     process.env.VERCEL && !process.env.TURSO_DATABASE_URL && "TURSO_DATABASE_URL is not set (add Turso from the Vercel Marketplace)",
-    process.env.VERCEL && !process.env.BLOB_READ_WRITE_TOKEN && !process.env.CLOUDINARY_URL && "BLOB_READ_WRITE_TOKEN is not set (connect a Blob store, or set CLOUDINARY_URL)",
-  ].filter((x): x is string => !!x);
+      ].filter((x): x is string => !!x);
 }
 
 const inlineScripts = (html: string) => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
@@ -66,7 +65,8 @@ function contentSecurityPolicy(scripts: string[]): string {
     `script-src 'self' ${hashes}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: https://i.ytimg.com https://i.vimeocdn.com ${media}`,
-    `media-src 'self' blob: ${media}`,
+    // A video can also be added by linking to its file on any website.
+    "media-src 'self' blob: https:",
     "font-src 'self' data:",
     // 'self': the admin's visual editor shows the site in a frame.
     "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com",
@@ -173,10 +173,12 @@ export function createApp(opts: AppOptions): Express {
     next();
   });
 
-  app.get("/healthz", async (_req, res) => {
+  app.get("/healthz", async (req, res) => {
     try {
       await get("SELECT 1");
-      res.set("Cache-Control", "no-store").json({ ok: true });
+      // With ?uploads, also where a new photo would be stored.
+      const photos = "uploads" in req.query ? { photos: await photoStore(), videos: (await uploadPlan()).videosTo } : {};
+      res.set("Cache-Control", "no-store").json({ ok: true, ...photos });
     } catch {
       res.status(503).json({ ok: false });
     }
@@ -400,7 +402,7 @@ export function createApp(opts: AppOptions): Express {
     }
     console.error(err);
     if (res.headersSent) return;
-    res.status(500).json({ error: "Something went wrong." });
+    res.status(500).json({ error: "The site had a problem doing that. Try again in a moment." });
   });
 
   return app;

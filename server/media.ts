@@ -235,6 +235,9 @@ export async function removeFilesIfUnused(urls: string[]) {
 /* ---------- Embeds (YouTube / Vimeo) ---------- */
 
 export interface ParsedEmbed {
+  /** Set for a link straight to a video file; otherwise it's a YouTube or Vimeo player. */
+  kind?: "video";
+  mime?: string;
   src: string;
   poster: string;
   width: number;
